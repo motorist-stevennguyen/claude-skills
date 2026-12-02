@@ -89,7 +89,7 @@ When a skill drives subagents:
 
 ## 7. State, files and git
 
-- **Don't keep state under `.claude/` or `.git/`.** Claude Code protects those folders, so writes prompt or fail. We learned this in the M2 dry run. Use a folder that ignores itself: `.devflow/.gitignore` containing `*`.
+- **Don't keep state under `.claude/` or `.git/`.** Claude Code protects those folders, so writes prompt or fail. We learned this in the M2 dry run. Use a folder that ignores itself: `.devflow/.gitignore` containing `*`. That includes files you hand to git, such as a commit message or a PR body. Use one plain command per Bash call: compound commands and shell variables are refused in unattended runs.
 - **Make every run resumable.** Keep a run report with `State:`, counters and the facts needed to re-check the world, and re-check before continuing (`git-ship.md` §6).
 - **Git safety rules that held up in review:**
   - Always work on a new branch the run creates.

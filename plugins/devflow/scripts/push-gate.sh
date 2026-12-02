@@ -3,8 +3,11 @@
 #
 # Blocks a `git push` that Claude runs unless the pr-gate agent approved the
 # exact commit being pushed. pr-gate records "<sha> <verdict>" in
-# $(git rev-parse --git-path pr-gate-verdict); verdicts approve and
-# approve-with-comments allow the push, anything else blocks it.
+# <worktree top level>/.devflow/pr-gate-verdict. That file is read first and, when
+# it exists, alone decides. When it does not exist, the older location
+# $(git rev-parse --git-path pr-gate-verdict) is read, so older installs keep
+# working. Verdicts approve and approve-with-comments allow the push, anything
+# else blocks it.
 #
 # Exit 0 = allow. Exit 2 = block; stderr is shown to Claude as the reason.
 # Only pushes Claude runs are gated: the user can always push from a terminal.
@@ -66,9 +69,19 @@ resolve_dir() {   # $1 = base dir, $2 = path (absolute, ~, or relative)
 strip_quotes() { local s=$1; s=${s#\"}; s=${s%\"}; s=${s#\'}; s=${s%\'}; printf '%s' "$s"; }
 
 check_sha() {   # $1 = repo dir, $2 = commit sha, $3 = label for messages
-  local dir=$1 sha=$2 label=$3 vf v_sha v_verdict
+  local dir=$1 sha=$2 label=$3 vf top new v_sha v_verdict
   vf=$(git -C "$dir" rev-parse --git-path pr-gate-verdict 2>/dev/null) || deny "$dir is not a git repository."
   case "$vf" in /*) ;; *) vf="$dir/$vf" ;; esac
+  # New location first. Anything there (even empty or broken) decides: no fallback.
+  # No work tree (bare repo, cwd inside .git): only the old location applies.
+  top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || top=""
+  if [ -n "$top" ]; then
+    new="$top/.devflow/pr-gate-verdict"
+    if [ -e "$new" ] || [ -L "$new" ]; then
+      vf=$new
+      [ -f "$vf" ] || deny "the pr-gate verdict file $vf is empty or malformed."
+    fi
+  fi
   [ -f "$vf" ] || deny "no pr-gate verdict found for $label (${sha:0:12})."
   v_sha=""; v_verdict=""
   read -r v_sha v_verdict < "$vf"

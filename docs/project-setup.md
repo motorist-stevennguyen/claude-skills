@@ -35,13 +35,13 @@ See [install-and-update.md](install-and-update.md#roll-out-to-a-team-repo).
 Plugin agents are namespaced. A copy at `.claude/agents/pr-gate.md` does not replace `devflow:pr-gate`: it shows up next to it as a separate agent named `pr-gate`. To make ship-change use your copy, say so in `CLAUDE.md`, because project rules win: "devflow: use the project agent `pr-gate` instead of `devflow:pr-gate`." Use this sparingly:
 - Typical reason: a different `model:` or `effort:`, for example pr-gate on opus for a payments repo.
 - Prefer putting project rules in `CLAUDE.md`. All agents read it, and it doesn't drift from plugin updates.
-- A copy no longer gets plugin updates. Keep its output format intact (see [authoring-agents.md](authoring-agents.md#output-is-a-contract)), because ship-change parses it. A pr-gate copy must still write the verdict file the push hook reads.
+- A copy no longer gets plugin updates. Keep its output format intact (see [authoring-agents.md](authoring-agents.md#output-is-a-contract)), because ship-change parses it. A pr-gate copy must still write the verdict file the push hook reads: `<worktree top>/.devflow/pr-gate-verdict`. A copy that is not updated yet (it writes under `.git/`) can be outranked by an earlier `devflow:pr-gate` verdict for the same commit, so update the copy, or delete `.devflow/pr-gate-verdict` before using the old copy.
 
 In link mode the names are bare, so a project agent with the same name does take precedence over the linked one in `~/.claude/agents/`.
 
 ## 5. Pre-push procedure (optional)
 
-If your team has a pre-push checklist, put it in a file (for example `docs/ai/pre-push-review.md`) and point to it from `CLAUDE.md`. pr-gate follows it exactly and adds no steps of its own. It must still end with `PUSH: allowed` or `PUSH: blocked (…)`, and write the verdict file, because the push hook reads it.
+If your team has a pre-push checklist, put it in a file (for example `docs/ai/pre-push-review.md`) and point to it from `CLAUDE.md`. pr-gate follows it exactly and adds no steps of its own. It must still end with `PUSH: allowed` or `PUSH: blocked (…)`, and write the verdict file (`<worktree top>/.devflow/pr-gate-verdict`), because the push hook reads it.
 
 ## 6. Keep run state out of git
 

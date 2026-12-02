@@ -63,7 +63,7 @@ Next, add the project facts the workflow needs to the repo's `CLAUDE.md`: see [p
 | Plugin | `git pull && claude plugin marketplace update devflow-tools && claude plugin update devflow@devflow-tools` |
 | Link | `git pull` |
 
-Then restart Claude Code or run `/reload-plugins`. Check [CHANGELOG.md](../CHANGELOG.md) for breaking changes.
+Then restart Claude Code or run `/reload-plugins` before the next push: a session that started before the update keeps the old push hook, which does not read `.devflow/pr-gate-verdict`. Check [CHANGELOG.md](../CHANGELOG.md) for breaking changes.
 
 ## Uninstall
 
@@ -83,6 +83,8 @@ This removes the plugin or the links, restores what setup moved or removed (hook
 | An agent behaves like an old version | An old copy in `~/.claude/agents/` is being used under its bare name instead of `devflow:<name>`. `./setup.sh --check` lists such copies, and `./setup.sh` offers to move them. Use the `devflow:` names in your CLAUDE.md. |
 | `git push` blocked: "no pr-gate verdict" | Working as designed. Run pr-gate (`devflow:pr-gate`) on the committed branch, then push. You can always push yourself from a terminal. |
 | `git push` blocked: "verdict is for <sha>, but … is <sha>" | A commit was added after the review. Run pr-gate again. |
+| `git push` blocked: "verdict is for <sha>, but … is <sha>" right after pr-gate approved | A stale `.devflow/pr-gate-verdict` from an earlier run wins over the old git-directory file that an older copy of pr-gate just wrote. Run the current `devflow:pr-gate`, which overwrites the new file. Update or remove project and user copies of pr-gate. If the SHA is the same instead, there is no denial: an earlier `devflow:pr-gate` approve for this HEAD outranks a later `request-changes` that an old copy wrote under `.git/`, and the push is allowed. Update the copy, or delete `.devflow/pr-gate-verdict` before using it. |
+| pr-gate's write was refused as a sensitive file | An older pr-gate (or a copy of one) is writing under `.git/`. Update the plugin, or update your copy so it writes `.devflow/pr-gate-verdict` ([decision 005](decisions/005-verdict-outside-git-dir.md)). |
 | Push still asks for permission after pr-gate approves | Your own `ask` rule for `Bash(git push *)` applies on top of the hook. That's expected. |
 | Setup skipped a step | Without a terminal and without `--yes`, setup declines every prompt. Re-run in a terminal, or with `--yes`. |
 | Two installs (user + project) | Both work. The project scope wins in that repo. `./setup.sh --check` from the repo shows them. |

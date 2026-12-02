@@ -22,6 +22,12 @@
 - Docs: workflow, install and update, project setup (with `templates/project-CLAUDE.md`), authoring skills (the best-practice guide), authoring agents, testing, and ADRs 001–004.
 ### Fixed
 - `tests/run-evals.sh`: a `--case` (name glob) or `--tag` you pass now replaces the default tag filter; on macOS it used to add `--tag sandbox-safe` as well, so `--case push-gate-allows` ran 0 cases. On macOS a selection that includes a needs-git case (or a `--case` pattern the script cannot check) now exits 1 with a message instead of running nothing. `--all` is unchanged. Tests are in `tests/run-evals.test.sh` (stub `claude`, no eval usage).
+- Unattended runs no longer write under `.git/`, which Claude Code refuses as a sensitive file. pr-gate records its verdict in `.devflow/pr-gate-verdict` at the worktree top level (and creates `.devflow/.gitignore` when missing). The push-gate hook reads that file first and, when it does not exist, falls back to the old `git rev-parse --git-path pr-gate-verdict`, so older installs keep working. When the new file exists it decides alone. The commit message and the PR body go to the run folder ([decision 005](docs/decisions/005-verdict-outside-git-dir.md)).
+- git-ship.md uses one plain command per line, with no `&&`, `||`, `;`, pipes, `$(…)`, `$?` or shell variables, which unattended runs refuse. §4 now checks the verdict the same way the hook does: the same files in the same order, and only `approve` or `approve-with-comments`.
+- Docs give an `--allowedTools` set for an unattended resume and say that compound commands are refused when any part is not allowed (`docs/workflow.md`, `docs/testing-skills.md`).
 ### Known gaps
+- The permission set for an unattended run has not been proven by a full `claude -p` run yet. Whether `printf … >` is allowed under `Bash(printf *)` is open; ADR 005 names the fallback.
+- The verdict is now writable without an approval prompt (ADR 005).
+- Local plugin-mode users may need to reinstall the plugin to pick up this change, because the plugin cache may be keyed by version and the version is not bumped.
 - No real-project pilot yet (M7). The 3 `needs-git` eval cases are unverified until the CI `evals` job runs them on Linux.
 - The push gate does not see pushes made by shell aliases, functions, `eval` or scripts.

@@ -116,7 +116,7 @@ Branch: <work_branch> (one commit on top of <start_sha>; default branch <default
 Review the committed change: `git diff <start_sha>...HEAD`.
 Earlier findings already fixed (verify they stay fixed): <code-review IDs and text, or "none">
 Tests run: <command and result, or UNVERIFIED with reason>
-Record your verdict file as your instructions say.
+Record your verdict file as your instructions say (`<worktree>/.devflow/pr-gate-verdict`), then reply.
 ```
 
 ## retrospective (step 9)

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "devflow-tools",
+  "description": "Steven Nguyen's reviewed, test-first development workflow for Claude Code.",
+  "owner": { "name": "Steven Nguyen" },
+  "plugins": [
+    {
+      "name": "devflow",
+      "description": "Plan, review, implement with tests, review, gate and ship a change as one PR, with a retrospective when something goes wrong.",
+      "source": "./plugins/devflow",
+      "category": "development"
+    }
+  ]
+}

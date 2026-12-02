@@ -1,0 +1,9 @@
+{
+  "name": "devflow",
+  "version": "0.1.0",
+  "description": "Reviewed, test-first development workflow: plan, two plan reviews, approval, implement with unit tests, test, two code reviews, squash, pre-push gate, PR, retrospective. Ships the six workflow agents and the ai-task-router skill.",
+  "author": { "name": "Steven Nguyen" },
+  "repository": "https://github.com/motorist-stevennguyen/claude-skills",
+  "license": "UNLICENSED",
+  "keywords": ["workflow", "code-review", "tdd", "pre-push", "subagents"]
+}

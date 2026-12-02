@@ -1,0 +1,153 @@
+# 02 — Plan: build `claude-skills` (plugin `devflow`)
+
+Inputs: [00-brief.md](00-brief.md) (goal, decisions, open questions Q1–Q7) and [01-research-skill-anatomy.md](01-research-skill-anatomy.md).
+Names below assume the recommendations for Q1–Q7. Change them here if a decision differs.
+
+---
+
+## 1. The workflow (`/devflow:ship-change <task>`)
+
+```mermaid
+flowchart TD
+  A[1. Intake: goal, context, limits, done] --> B[2. Plan: feature-architect picks risk tier]
+  B -->|trivial| E
+  B --> C[3. Plan review: tech-lead P1 + regression-reviewer in parallel]
+  C -->|changes, max 2 rounds| B
+  C --> D{4. USER APPROVES PLAN}
+  D -->|no| B
+  D -->|yes| E[5. Implement + unit tests: pattern-coder TDD]
+  E --> F[6. Test: main session runs project test command]
+  F -->|fail, max 2 fixes| E
+  F --> G[7. Code review: tech-lead P2 + regression-reviewer on diff]
+  G -->|findings, max 2 rounds| E
+  G --> H[8a. Squash to 1 commit on feat branch]
+  H --> I[8b. pr-gate]
+  I -->|blocked| E
+  I -->|approve| J[8c. push + gh pr create]
+  J --> K[Done: PR link + report]
+  F & G & I -.limit hit or CRITICAL after approval.-> R[9. retrospective]
+```
+
+| Step | Who | Input it gets (agents can't see the chat) | Output | Exit / failure rule |
+|---|---|---|---|---|
+| 1 Intake | Main | User text | Brief: goal, context, limits, done-when | Ask at most 3 questions, only if done-when is missing |
+| 2 Plan | `feature-architect` | Brief | Plan + risk tier | trivial goes straight to step 5 (no reviewers) |
+| 3 Plan review | `tech-lead-reviewer` P1 ∥ `regression-reviewer` | Brief + plan | Verdicts + findings | Both APPROVE → step 4. Otherwise revise, max 2 rounds, then ask the user. |
+| 4 Approve | **User** (the only human gate) | Revised plan + review summary | yes / edit / stop | Use AskUserQuestion. In non-interactive mode, stop here. |
+| 5 Implement | `pattern-coder` | Approved plan | Code + tests + report | Open question in its report → back to the user |
+| 6 Test | Main | Project `Test command:` | Pass / fail log | Fail → resume pattern-coder with the log, max 2 rounds |
+| 7 Code review | `tech-lead-reviewer` P2 ∥ `regression-reviewer` | Diff + implementer report | Findings by ID | Fix round → re-review the fix delta, max 2 rounds |
+| 8a Squash | Main (exact commands) | — | 1 commit on `feat/<slug>` | Never on the default branch |
+| 8b Gate | `pr-gate` | Branch + request + risk | Verdict file in the git dir | Blocked → back to step 5 with its findings |
+| 8c Ship | Main | — | PR URL | Hook re-checks the verdict. Never merge. |
+| 9 Retro | `retrospective` | Incident summary | One encoded lesson | Triggers in Q4 |
+
+Each step writes its output to `.claude/reports/<date>-<slug>/NN-<step>.md`, so a stopped run can be resumed and audited.
+
+## 2. Repo layout
+
+```
+claude-skills/
+├── .claude-plugin/marketplace.json        # marketplace "devflow-tools" → ./plugins/devflow
+├── plugins/devflow/
+│   ├── .claude-plugin/plugin.json         # name: devflow, version: 0.1.0
+│   ├── skills/
+│   │   ├── ship-change/                   # the orchestrator (steps 1–9)
+│   │   │   ├── SKILL.md                   # < 300 lines: steps, gates, loop limits
+│   │   │   ├── references/briefs.md       # exact brief template per agent
+│   │   │   ├── references/git-ship.md     # squash/push/PR commands (low freedom)
+│   │   │   └── templates/run-report.md
+│   │   ├── ai-task-router/                # moved from ~/.claude/skills
+│   │   └── retro/                         # /devflow:retro: user-triggered step 9
+│   ├── agents/                            # the 6 agents, moved from ~/.claude/agents
+│   ├── hooks/hooks.json                   # PreToolUse Bash(git push *) → push-gate.sh
+│   ├── scripts/push-gate.sh               # deny unless verdict SHA == HEAD and approve*
+│   └── evals/                             # claude plugin eval suite
+├── setup.sh                               # clone-and-run installer (see §4)
+├── templates/project-CLAUDE.md            # "Test command:", consumer repos, never-run list
+├── docs/                                  # this folder (see §6)
+├── CLAUDE.md                              # rules for contributors to this repo
+├── README.md
+└── .github/workflows/validate.yml         # plugin validate --strict + shellcheck
+```
+
+## 3. Key component specs
+
+**`ship-change/SKILL.md` frontmatter (draft)**
+```yaml
+---
+name: ship-change
+description: Runs a reviewed, test-first change from request to pull request — plan, two plan reviews, user approval, implement with unit tests, run tests, two code reviews, squash to one commit, pre-push gate, open PR, and a retrospective when something goes wrong. Use when the user asks to build, fix or change code and wants it planned, reviewed and shipped as a PR, or says "ship this", "full workflow", "plan and implement", "devflow".
+argument-hint: <what to change>
+disable-model-invocation: false
+---
+```
+Body rules: imperative numbered steps. Say "wait for each agent's result" explicitly. Name the agents and never override their model or effort. Keep the loop limits in one table. Exact git commands live in `references/git-ship.md`.
+
+**`push-gate.sh`** (registered with `"onFailure": "block"`)
+1. Read the hook JSON on stdin. If the command is not `git push`, exit 0.
+2. `f=$(git rev-parse --git-path pr-gate-verdict)`. If it's missing, deny with "run pr-gate first".
+3. If the verdict SHA is not `git rev-parse HEAD`, deny with "HEAD changed since pr-gate".
+4. If the verdict is `request-changes`, deny. Otherwise exit 0.
+This reuses the verdict file that `pr-gate` already writes, so no agent change is needed.
+
+## 4. `setup.sh` contract
+
+```
+./setup.sh                  # default: plugin install via local marketplace (user scope)
+./setup.sh --mode link --scope user      # symlink skills+agents into ~/.claude, merge hook
+./setup.sh --mode link --scope project <path>   # into <path>/.claude/, committed by that team
+./setup.sh --uninstall [--scope …]
+./setup.sh --dry-run
+```
+- Idempotent. Every existing file gets backed up to `~/.claude/backups/devflow-<ts>/` before it's replaced.
+- Merges the hook into `settings.json` with `jq` and never overwrites it. Leaves the existing ai-task-router hook alone.
+- Checks dependencies (`git`, `jq`, `gh`, `claude` version) up front, and prints what is missing.
+- Works on bash 3.2 (macOS default) with no GNU-only flags.
+- Ends by printing next steps and a self-check (`claude plugin list`, or skill and agent listing).
+
+## 5. Build milestones
+
+| M | Deliverable | Proof (done when) |
+|---|---|---|
+| M0 ✅ local / ⏳ GitHub | New GitHub repo `claude-skills`, origin repointed, `main` + `dev` | `git remote -v` shows the new URL |
+| M1 ✅ | Marketplace + plugin skeleton, 6 agents and router moved in | `claude plugin validate plugins/devflow --strict` passes |
+| M2 | `ship-change` skill + references | Manual run on a sample repo reaches the approval gate |
+| M3 | `push-gate.sh` + hooks.json | Push blocked without a verdict, allowed with one (scripted test) |
+| M4 | `setup.sh` (plugin + link modes, uninstall, dry-run) | Fresh-user install on a 2nd account, then uninstall restores the backups |
+| M5 | Evals: trigger, tool_order, no-push-without-gate | `claude plugin eval --ablation with-without` passes threshold |
+| M6 | Docs (§6) + CI workflow | A teammate installs from the README alone |
+| M7 | Pilot on 1 real project, then tag `v0.1.0` | PR created by the workflow, retro notes captured |
+
+### Findings from M0–M1
+- `~/environment/claude-skills` sat inside a git repo rooted at the **home folder** (`~/.git`, remote `ruby-best-practice`, no commits). It now has its own repo (`git init -b main`), and `~/.git` was left untouched.
+- `gh` is not installed. The GitHub repo must be created by hand or after `brew install gh && gh auth login`.
+- Plugin agents resolve as `devflow:<agent>`. In M4, setup.sh must update the agent names in `~/.claude/CLAUDE.md`, or link mode must install bare names.
+
+## 6. Docs plan (what to write, for whom)
+
+| Doc | Reader | Contents |
+|---|---|---|
+| `README.md` | Any dev, first visit | What it is (1 paragraph + the flow diagram), install in 3 commands (plugin and setup.sh), first run, uninstall |
+| `docs/workflow.md` | Users of `/devflow:ship-change` | The 9 steps, the one human gate, loop limits, where reports land, how to resume or stop, cost per tier |
+| `docs/install-and-update.md` | Devs and team leads | Plugin vs link mode, user vs project scope, team rollout via `.claude/settings.json`, updating, uninstalling, troubleshooting |
+| `docs/project-setup.md` | Team adopting it | What to add to the project's `CLAUDE.md` (`Test command:`, consumer repos, never-run list, pre-push doc). Overriding an agent per project. |
+| `docs/authoring-skills.md` | Contributors | **The best-practice guide:** skeleton, frontmatter table, description formula, progressive disclosure, freedom levels, checklist before PR (condensed from 01-research) |
+| `docs/authoring-agents.md` | Contributors | Agent frontmatter, "agents can't see the chat" brief rule, read-only vs writer agents, output-format contract, model/effort choice |
+| `docs/testing-skills.md` | Contributors | `plugin validate`, eval layout, graders, ablation baseline, running in CI, cost |
+| `docs/decisions/NNN-*.md` | Maintainers | ADRs: 001 plugin+setup.sh, 002 single human gate, 003 risk tiers, 004 push hook |
+| `CHANGELOG.md` | Everyone | Per version: added, changed, breaking |
+| `CLAUDE.md` (repo root) | Claude working in this repo | Layout, "edit agents only in plugins/devflow/agents", run validate + shellcheck before commit |
+
+Order to write: authoring-skills → workflow → README → install-and-update → project-setup → testing-skills → ADRs.
+
+## 7. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Duplicate agents (user copy silently wins over plugin) | setup.sh detects them and offers backup + symlink. Doctor check in README. |
+| Token cost of the full pipeline on small tasks | Risk tiers (Q2). Agent models are already split between opus and sonnet. |
+| Unattended push after approval (only one human gate) | Hook-enforced pr-gate. Never merge. PR stays the human checkpoint. |
+| Hook bypass (`if` is best-effort, or the hook crashes) | Script re-parses the command. `onFailure: block`. |
+| Retrospective edits rules without approval | Edits land in the PR diff. One lesson per incident (agent rule). |
+| Spec drift (fields change) | Pin the min Claude Code version in the README. CI runs `validate --strict`. |

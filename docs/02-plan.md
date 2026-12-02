@@ -113,11 +113,21 @@ This reuses the verdict file that `pr-gate` already writes, so no agent change i
 | M0 ✅ | New GitHub repo `claude-skills`, origin repointed, `main` + `dev` | `git remote -v` shows the new URL |
 | M1 ✅ | Marketplace + plugin skeleton, 6 agents and router moved in | `claude plugin validate plugins/devflow --strict` passes |
 | M2 ✅ | `ship-change` + `retro` skills + references | Manual run on a sample repo reaches the approval gate |
-| M3 | `push-gate.sh` + hooks.json | Push blocked without a verdict, allowed with one (scripted test) |
+| M3 ✅ | `push-gate.sh` + hooks.json | Push blocked without a verdict, allowed with one (scripted test) |
 | M4 | `setup.sh` (plugin + link modes, uninstall, dry-run) | Fresh-user install on a 2nd account, then uninstall restores the backups |
 | M5 | Evals: trigger, tool_order, no-push-without-gate | `claude plugin eval --ablation with-without` passes threshold |
 | M6 | Docs (§6) + CI workflow | A teammate installs from the README alone |
 | M7 | Pilot on 1 real project, then tag `v0.1.0` | PR created by the workflow, retro notes captured |
+
+### Findings from M3
+- The hook has no `if` filter: `if` is best-effort, and a missed pattern would let a push through. The script's fast path allows any command without "push" in under a millisecond. Pushes fail closed (`onFailure: block`, exit 2).
+- The script parses JSON with jq, then python3, then sed, because jq is not installed on the author's Mac.
+- **Tests:** `tests/push-gate.test.sh` has 23 cases per parser, 46/46 passing on macOS bash 3.2 (python3 and sed parsers). The jq path is UNVERIFIED until CI (M6). shellcheck is not installed locally, so it is also UNVERIFIED until CI. `bash -n` passes.
+- **End to end** (`claude -p --plugin-dir`, sample repo with a local bare remote):
+  - No verdict: blocked, and the remote stays empty.
+  - Approved HEAD: pushed.
+  - New commit after the review: blocked with "the pr-gate verdict is for …, but 'main' is …".
+- A user-level `ask` rule for `Bash(git push *)` still applies on top of the hook. In `-p` runs it refuses the push, so the approved-push case was tested with `--setting-sources project,local`.
 
 ### Findings from M2
 - **Dry run** (sample Node repo, `claude -p`, Sonnet): the run reached the approval gate as designed. It sized the tier as standard, wrote the plan, ran the tech-lead plan review, and stopped with the `resume … approve` command. It wrote no code and created no branch.

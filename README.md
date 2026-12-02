@@ -7,8 +7,8 @@ tell what → plan → 2 plan reviews → you approve → implement + unit tests
 → 2 code reviews → squash to 1 commit → pr-gate → push + PR → (retrospective if something went wrong)
 ```
 
-> **Status: v0.1.0 in progress (milestone M2).** The agents, `/devflow:ship-change`, `/devflow:retro` and `ai-task-router` are packaged and validated.
-> The push-gate hook, `setup.sh` and evals come in M3–M5. See [docs/02-plan.md](docs/02-plan.md).
+> **Status: v0.1.0 in progress (milestone M3).** The agents, `/devflow:ship-change`, `/devflow:retro`, `ai-task-router` and the push-gate hook are packaged, validated and tested.
+> `setup.sh` and evals come in M4–M5. See [docs/02-plan.md](docs/02-plan.md).
 
 ## Use
 
@@ -33,6 +33,10 @@ tell what → plan → 2 plan reviews → you approve → implement + unit tests
 | Skill | `/devflow:ship-change` | session model | Runs the whole workflow, one human gate |
 | Skill | `/devflow:retro` | session model | Collects an incident and runs the retrospective agent |
 | Skill | `/devflow:ai-task-router` | — | Picks tool, model and effort per task |
+
+## The push gate
+
+With the plugin installed, every `git push` that Claude runs, in any repo, is blocked unless the `pr-gate` agent approved that exact commit. pr-gate records `<sha> <verdict>` in `.git/pr-gate-verdict`, and the hook compares it with the commit being pushed. New commits after the review need a new pr-gate run. You can always push yourself from a terminal; the gate only applies to Claude. A permission rule you already have (for example `ask` for `Bash(git push *)`) still applies on top of it.
 
 ## Install (plugin)
 
@@ -63,6 +67,7 @@ git clone https://github.com/motorist-stevennguyen/claude-skills && cd claude-sk
 
 ```bash
 claude plugin validate plugins/devflow --strict && claude plugin validate . --strict
+tests/push-gate.test.sh                  # push-gate hook tests (bash 3.2+)
 claude --plugin-dir plugins/devflow      # try local changes without installing
 ```
 

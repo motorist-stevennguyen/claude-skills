@@ -11,6 +11,8 @@
 - Run state lives in a self-ignoring `.devflow/runs/` folder, because Claude Code protects `.claude/` and `.git/`.
 - The run always works on a new branch it creates. Every push uses a lease with an explicit SHA, and a post-commit check catches files left out of the commit.
 - MIT license.
+- Push-gate hook (`hooks/hooks.json` + `scripts/push-gate.sh`): blocks any `git push` Claude runs unless pr-gate approved the exact commit. It handles compound commands, `cd`, `git -C`, named refspecs, tags, deletes and dry runs. Tests are in `tests/push-gate.test.sh`.
+- The plugin now ships the ai-task-router UserPromptSubmit reminder hook.
 ### Known gaps
-- No push-gate hook (M3), no `setup.sh` (M4), no evals (M5).
-- The router's UserPromptSubmit reminder hook still lives in `~/.claude/settings.json`; the plugin will ship it in M3.
+no `setup.sh` (M4), no evals (M5).
+- If `~/.claude/settings.json` already has the ai-task-router reminder hook, installing the plugin shows the reminder twice. setup.sh (M4) will remove the duplicate.

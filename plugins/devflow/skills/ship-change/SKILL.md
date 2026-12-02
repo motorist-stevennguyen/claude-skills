@@ -22,6 +22,7 @@ You are the orchestrator. The devflow agents do the planning, coding and reviewi
    | Test fix (step 6) | 2 | each failing test run in step 6 |
    | Code-review fix (step 7) | 2 | each fix round, including the test re-runs inside it |
    | pr-gate fix (step 8) | 1 | each fix round, including the test re-runs inside it |
+   | pr-gate verdict re-run ([git-ship.md §4](references/git-ship.md#4-verify-the-pr-gate-verdict)) | 1 | each extra pr-gate run because the verdict file did not match HEAD |
 
 6. **Git safety.** Follow [references/git-ship.md](references/git-ship.md) exactly for every git command (low freedom). The run always works on a NEW branch it creates. It never commits to an existing branch, never touches commits made before the run, never uses `git add -A`, never plain `--force`, and never pushes any branch but its own.
 7. **Evidence.** Report only checks you or an agent actually ran. Everything else is UNVERIFIED, with the reason.
@@ -123,7 +124,7 @@ Run the reviewers the tier names, in parallel, on the uncommitted diff (`git dif
 2. **One commit:** [git-ship.md §3](references/git-ship.md#3-one-commit). Match the project's commit style and add the session's attribution trailer.
 3. **pr-gate:** brief `pr-gate` (pre-push brief). Save its reply as `08-pr-gate.md`.
    - Blocking: one fix round (resume `pattern-coder`, run §2, re-run the full suite, redo §3), then pr-gate again. Blocking a second time: stop and go to step 9.
-4. **Verify the verdict** with [§4](references/git-ship.md#4-verify-the-pr-gate-verdict) before any push, even when the push-gate hook is installed.
+4. **Verify the verdict** with [§4](references/git-ship.md#4-verify-the-pr-gate-verdict) before any push. The devflow plugin's push-gate hook checks the same file and blocks the push if it does not match; never try to get around it.
 5. **Push and open the PR** with [§5](references/git-ship.md#5-push-and-open-the-pr). Without `origin`, stop after the commit and give the user the branch name. PR body: the brief's goal, the plan summary, tests run (verbatim commands and results), review verdicts, UNVERIFIED items and deploy needs from the implementation report. Never merge.
 
 ## Step 9 — Retrospective (only when something went wrong)

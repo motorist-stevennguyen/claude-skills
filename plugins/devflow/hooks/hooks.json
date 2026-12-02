@@ -1,0 +1,28 @@
+{
+  "description": "devflow: blocks a git push that Claude runs unless the pr-gate agent approved the exact commit being pushed (the user can still push from a terminal), and reminds Claude to apply the ai-task-router skill on each prompt.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/push-gate.sh\"",
+            "timeout": 15,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Before implementing: apply the devflow:ai-task-router skill. Classify this prompt against its routing table (tool/model/effort); if the current session mismatches, add ONE short routing line, then proceed. Skip for trivial prompts.'"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -68,7 +68,7 @@ claude-skills/
 ├── docs/                                  # this folder (see §6)
 ├── CLAUDE.md                              # rules for contributors to this repo
 ├── README.md
-└── .github/workflows/validate.yml         # plugin validate --strict + shellcheck
+└── .github/workflows/ci.yml               # validate, shellcheck, tests; evals on main / by hand
 ```
 
 ## 3. Key component specs
@@ -118,9 +118,15 @@ This reuses the verdict file that `pr-gate` already writes, so no agent change i
 | M2 ✅ | `ship-change` + `retro` skills + references | Manual run on a sample repo reaches the approval gate |
 | M3 ✅ | `push-gate.sh` + hooks.json | Push blocked without a verdict, allowed with one (scripted test) |
 | M4 ✅ (2nd machine → M6) | `setup.sh` (plugin + link modes, uninstall, dry-run) | Install, then uninstall restores the backups: done in a throwaway HOME (33 checks). Install on a 2nd machine moves to M6. |
-| M5 ✅ local part · ⏳ Linux part (M6) | Evals: trigger, tool_order, no-push-without-gate | `claude plugin eval --ablation with-without` passes threshold |
-| M6 | Docs (§6) + CI workflow | A teammate installs from the README alone |
+| M5 ✅ local part · ⏳ Linux part (CI evals job) | Evals: trigger, tool_order, no-push-without-gate | `claude plugin eval --ablation with-without` passes threshold |
+| M6 ✅ (CI run and 2nd machine pending) | Docs (§6) + CI workflow | A teammate installs from the README alone |
 | M7 | Pilot on 1 real project, then tag `v0.1.0` | PR created by the workflow, retro notes captured |
+
+### Findings from M6
+- **Docs written** per §6: workflow, install-and-update, project-setup (+ `templates/project-CLAUDE.md`), authoring-skills, authoring-agents, testing-skills, ADRs 001–004. The README links them in a table.
+- **Correction:** plugin agents are namespaced, so an old copy at `~/.claude/agents/pr-gate.md` doesn't replace `devflow:pr-gate`. It loads next to it under the bare name, and wins whenever something asks for `pr-gate`. Docs now say that instead of "overrides". A per-project agent override is done by naming the project agent in the project's CLAUDE.md.
+- **CI** (`.github/workflows/ci.yml`): job `checks` (validate, shellcheck, push-gate tests, setup tests with the real CLI) on every push and PR. Job `evals` (all cases, 1 run, $10 cap) on pushes to `main` and on demand. It authenticates with `CLAUDE_CODE_OAUTH_TOKEN`; the CLI's own error text confirms this variable for `claude setup-token` tokens. Ubuntu 24.04 needs `bubblewrap`, `socat` and `kernel.apparmor_restrict_unprivileged_userns=0` for the Bash sandbox.
+- **UNVERIFIED until the first CI run:** shellcheck (never run locally), the jq parser path, and the 3 needs-git eval cases. The 2nd-machine install needs a teammate.
 
 ### Findings from M5
 - **Suite:** `plugins/devflow/evals/`, 5 cases, run with `tests/run-evals.sh`. Each case builds its sample repo with a `fixture.sh` scaffold, because eval workspaces start empty.

@@ -7,8 +7,8 @@ tell what → plan → 2 plan reviews → you approve → implement + unit tests
 → 2 code reviews → squash to 1 commit → pr-gate → push + PR → (retrospective if something went wrong)
 ```
 
-> **Status: v0.1.0 in progress (milestone M5).** The agents, `/devflow:ship-change`, `/devflow:retro`, `ai-task-router`, the push-gate hook, `setup.sh` and an eval suite are packaged, validated and tested.
-> CI and a real-project pilot come in M6–M7. See [docs/02-plan.md](docs/02-plan.md).
+> **Status: v0.1.0 in progress (milestone M6).** The agents, `/devflow:ship-change`, `/devflow:retro`, `ai-task-router`, the push-gate hook, `setup.sh`, an eval suite, CI and the docs are in place.
+> A real-project pilot comes in M7. See [docs/02-plan.md](docs/02-plan.md).
 
 ## Use
 
@@ -18,7 +18,9 @@ tell what → plan → 2 plan reviews → you approve → implement + unit tests
 /devflow:retro the migration dropped a column still in use
 ```
 
-`ship-change` sizes the risk first (trivial, standard or high-risk) and runs only the reviewers that tier needs. It stops once, for your approval of the plan. Run state and every agent report go to `.devflow/runs/<date>-<slug>/`, which ignores itself in git (it holds a `.gitignore` of `*`). See [the skill](plugins/devflow/skills/ship-change/SKILL.md).
+`ship-change` sizes the risk first (trivial, standard or high-risk) and runs only the reviewers that tier needs. It stops once, for your approval of the plan. Run state and every agent report go to `.devflow/runs/<date>-<slug>/`, which ignores itself in git (it holds a `.gitignore` of `*`). See [docs/workflow.md](docs/workflow.md).
+
+In a team repo, add the project's test command, never-run list and consumer repos to its `CLAUDE.md` first: [docs/project-setup.md](docs/project-setup.md).
 
 ## What's inside
 
@@ -61,19 +63,26 @@ git clone https://github.com/motorist-stevennguyen/claude-skills && cd claude-sk
 Add `--yes` to accept every prompt, for example in scripts.
 
 **What setup asks before changing.** Each step needs a yes, or `--yes`, and is backed up to `~/.claude/backups/devflow-<time>/`:
-- Moving agent or skill copies with devflow's names out of `~/.claude/agents/` and `~/.claude/skills/`. A user copy would silently override the plugin's.
+- Moving agent or skill copies with devflow's names out of `~/.claude/agents/` and `~/.claude/skills/`. An old copy would be picked whenever something asks for the bare name.
 - Removing a duplicate ai-task-router reminder hook from `~/.claude/settings.json`.
 - In plugin mode, renaming `` `pr-gate` `` to `` `devflow:pr-gate` `` (and the other agents) in `~/.claude/CLAUDE.md`.
 
-**Update:** `git pull && claude plugin marketplace update devflow-tools && claude plugin update devflow@devflow-tools`. In link mode, `git pull` is enough.
+**Update:** `git pull && claude plugin marketplace update devflow-tools && claude plugin update devflow@devflow-tools`. In link mode, `git pull` is enough. Team rollout, uninstall and troubleshooting: [docs/install-and-update.md](docs/install-and-update.md).
 
 Plain CLI install without cloning: `claude plugin marketplace add motorist-stevennguyen/claude-skills && claude plugin install devflow@devflow-tools`.
 
 ## Docs
 
-- [00 — Brief](docs/00-brief.md): goal, limits, done-when, decisions
-- [01 — Research](docs/01-research-skill-anatomy.md): how skills, agents and plugins are built
-- [02 — Plan](docs/02-plan.md): workflow spec, layout, milestones, docs plan
+| For | Read |
+|---|---|
+| Using the workflow | [workflow.md](docs/workflow.md): steps, the gate, tiers, loop limits, resume, where reports land |
+| Installing | [install-and-update.md](docs/install-and-update.md): modes, scopes, team rollout, update, uninstall, troubleshooting |
+| Adopting it in a repo | [project-setup.md](docs/project-setup.md) and [templates/project-CLAUDE.md](templates/project-CLAUDE.md) |
+| Writing skills | [authoring-skills.md](docs/authoring-skills.md): **the best-practice guide** |
+| Writing agents | [authoring-agents.md](docs/authoring-agents.md) |
+| Testing and CI | [testing-skills.md](docs/testing-skills.md) |
+| Why it's built this way | [decisions/](docs/decisions/): 001 plugin + setup.sh, 002 one human gate, 003 risk tiers, 004 push hook |
+| Background | [00 — Brief](docs/00-brief.md) · [01 — Research](docs/01-research-skill-anatomy.md) · [02 — Plan](docs/02-plan.md) |
 
 ## Develop
 

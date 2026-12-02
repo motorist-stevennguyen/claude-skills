@@ -18,6 +18,8 @@
 - Eval suite (`plugins/devflow/evals/`, run with `tests/run-evals.sh`): trigger, push-gate block and allow, and ship-change standard and high-risk pipeline cases.
 - ship-change: in non-interactive runs, intake questions become open questions shown at the approval stop.
 - setup.sh writes through a symlinked `settings.json`, keeps non-ASCII text, and leaves unrelated empty hook groups alone. It checks the plugin install for the exact scope and project, and can uninstall for a project folder that no longer exists.
+- CI (`.github/workflows/ci.yml`): validate, shellcheck, push-gate and setup tests on every push and PR. The full eval suite runs on pushes to `main` and on demand; it needs the `CLAUDE_CODE_OAUTH_TOKEN` secret.
+- Docs: workflow, install and update, project setup (with `templates/project-CLAUDE.md`), authoring skills (the best-practice guide), authoring agents, testing, and ADRs 001–004.
 ### Known gaps
-- No CI (M6), no real-project pilot (M7). The 3 `needs-git` eval cases are unverified until CI runs them on Linux.
+- No real-project pilot yet (M7). The 3 `needs-git` eval cases are unverified until the CI `evals` job runs them on Linux.
 - The push gate does not see pushes made by shell aliases, functions, `eval` or scripts.

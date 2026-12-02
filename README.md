@@ -7,8 +7,18 @@ tell what → plan → 2 plan reviews → you approve → implement + unit tests
 → 2 code reviews → squash to 1 commit → pr-gate → push + PR → (retrospective if something went wrong)
 ```
 
-> **Status: v0.1.0 skeleton (milestone M1).** The six agents and the `ai-task-router` skill are packaged and validated.
-> The orchestrator skill `/devflow:ship-change`, the push-gate hook and `setup.sh` come in M2–M4. See [docs/02-plan.md](docs/02-plan.md).
+> **Status: v0.1.0 in progress (milestone M2).** The agents, `/devflow:ship-change`, `/devflow:retro` and `ai-task-router` are packaged and validated.
+> The push-gate hook, `setup.sh` and evals come in M3–M5. See [docs/02-plan.md](docs/02-plan.md).
+
+## Use
+
+```
+/devflow:ship-change add rate limiting to the login endpoint
+/devflow:ship-change resume <slug> approve     # continue a run that is waiting for approval
+/devflow:retro the migration dropped a column still in use
+```
+
+`ship-change` sizes the risk first (trivial, standard or high-risk) and runs only the reviewers that tier needs. It stops once, for your approval of the plan. Run state and every agent report go to `.devflow/runs/<date>-<slug>/`, which ignores itself in git (it holds a `.gitignore` of `*`). See [the skill](plugins/devflow/skills/ship-change/SKILL.md).
 
 ## What's inside
 
@@ -20,6 +30,8 @@ tell what → plan → 2 plan reviews → you approve → implement + unit tests
 | Agent | `devflow:pattern-coder` | sonnet / high | Implements the approved plan, tests first |
 | Agent | `devflow:pr-gate` | sonnet / medium | Pre-push review, records a verdict for the push hook |
 | Agent | `devflow:retrospective` | sonnet / medium | Fixes the process after a mistake |
+| Skill | `/devflow:ship-change` | session model | Runs the whole workflow, one human gate |
+| Skill | `/devflow:retro` | session model | Collects an incident and runs the retrospective agent |
 | Skill | `/devflow:ai-task-router` | — | Picks tool, model and effort per task |
 
 ## Install (plugin)
@@ -53,3 +65,7 @@ git clone https://github.com/motorist-stevennguyen/claude-skills && cd claude-sk
 claude plugin validate plugins/devflow --strict && claude plugin validate . --strict
 claude --plugin-dir plugins/devflow      # try local changes without installing
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

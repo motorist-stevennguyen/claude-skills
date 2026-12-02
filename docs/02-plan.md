@@ -9,8 +9,8 @@ Names below assume the recommendations for Q1–Q7. Change them here if a decisi
 
 ```mermaid
 flowchart TD
-  A[1. Intake: goal, context, limits, done] --> B[2. Plan: feature-architect picks risk tier]
-  B -->|trivial| E
+  A[1. Intake: brief + risk tier] --> B[2. Plan: feature-architect if high-risk, else main session]
+  B -->|trivial| D
   B --> C[3. Plan review: tech-lead P1 + regression-reviewer in parallel]
   C -->|changes, max 2 rounds| B
   C --> D{4. USER APPROVES PLAN}
@@ -31,7 +31,7 @@ flowchart TD
 | Step | Who | Input it gets (agents can't see the chat) | Output | Exit / failure rule |
 |---|---|---|---|---|
 | 1 Intake | Main | User text | Brief: goal, context, limits, done-when | Ask at most 3 questions, only if done-when is missing |
-| 2 Plan | `feature-architect` | Brief | Plan + risk tier | trivial goes straight to step 5 (no reviewers) |
+| 2 Plan | Main session sizes the tier at intake. high-risk: `feature-architect`. standard/trivial: main session. | Brief | Plan | Any agent may raise the tier. Trivial skips the plan and code reviewers, but not approval or pr-gate. |
 | 3 Plan review | `tech-lead-reviewer` P1 ∥ `regression-reviewer` | Brief + plan | Verdicts + findings | Both APPROVE → step 4. Otherwise revise, max 2 rounds, then ask the user. |
 | 4 Approve | **User** (the only human gate) | Revised plan + review summary | yes / edit / stop | Use AskUserQuestion. In non-interactive mode, stop here. |
 | 5 Implement | `pattern-coder` | Approved plan | Code + tests + report | Open question in its report → back to the user |
@@ -42,7 +42,7 @@ flowchart TD
 | 8c Ship | Main | — | PR URL | Hook re-checks the verdict. Never merge. |
 | 9 Retro | `retrospective` | Incident summary | One encoded lesson | Triggers in Q4 |
 
-Each step writes its output to `.claude/reports/<date>-<slug>/NN-<step>.md`, so a stopped run can be resumed and audited.
+Each step writes its output to `.devflow/runs/<date>-<slug>/NN-<step>.md`, so a stopped run can be resumed and audited. `.devflow/` holds a `.gitignore` of `*`, so it is never committed. It is not under `.claude/`: the M2 dry run showed Claude Code refuses or prompts for writes to `.claude/` and `.git/`.
 
 ## 2. Repo layout
 
@@ -110,14 +110,28 @@ This reuses the verdict file that `pr-gate` already writes, so no agent change i
 
 | M | Deliverable | Proof (done when) |
 |---|---|---|
-| M0 ✅ local / ⏳ GitHub | New GitHub repo `claude-skills`, origin repointed, `main` + `dev` | `git remote -v` shows the new URL |
+| M0 ✅ | New GitHub repo `claude-skills`, origin repointed, `main` + `dev` | `git remote -v` shows the new URL |
 | M1 ✅ | Marketplace + plugin skeleton, 6 agents and router moved in | `claude plugin validate plugins/devflow --strict` passes |
-| M2 | `ship-change` skill + references | Manual run on a sample repo reaches the approval gate |
+| M2 ✅ | `ship-change` + `retro` skills + references | Manual run on a sample repo reaches the approval gate |
 | M3 | `push-gate.sh` + hooks.json | Push blocked without a verdict, allowed with one (scripted test) |
 | M4 | `setup.sh` (plugin + link modes, uninstall, dry-run) | Fresh-user install on a 2nd account, then uninstall restores the backups |
 | M5 | Evals: trigger, tool_order, no-push-without-gate | `claude plugin eval --ablation with-without` passes threshold |
 | M6 | Docs (§6) + CI workflow | A teammate installs from the README alone |
 | M7 | Pilot on 1 real project, then tag `v0.1.0` | PR created by the workflow, retro notes captured |
+
+### Findings from M2
+- **Dry run** (sample Node repo, `claude -p`, Sonnet): the run reached the approval gate as designed. It sized the tier as standard, wrote the plan, ran the tech-lead plan review, and stopped with the `resume … approve` command. It wrote no code and created no branch.
+- The dry run showed that writes to `.claude/` and `.git/info/exclude` are refused, so run state moved to a self-ignoring `.devflow/runs/`.
+- **tech-lead-reviewer (Phase 2) returned REQUEST CHANGES: 3 HIGH, 12 MEDIUM, 11 LOW, all fixed.** Key changes:
+  - The run always creates its own new branch and never commits to or pushes an existing one.
+  - A post-commit check fails if any run file was left out of the commit.
+  - A table maps regression-reviewer and pr-gate output to blocking or not blocking.
+  - Resume re-checks git state.
+  - Force pushes use a lease with an explicit SHA.
+  - Open PRs are found with `gh pr list --state open`.
+  - A tier raise after approval re-opens the gate.
+  - The trivial tier now has an exclusion list.
+  - The full suite runs before the commit.
 
 ### Findings from M0–M1
 - `~/environment/claude-skills` sat inside a git repo rooted at the **home folder** (`~/.git`, remote `ruby-best-practice`, no commits). It now has its own repo (`git init -b main`), and `~/.git` was left untouched.
@@ -149,5 +163,5 @@ Order to write: authoring-skills → workflow → README → install-and-update 
 | Token cost of the full pipeline on small tasks | Risk tiers (Q2). Agent models are already split between opus and sonnet. |
 | Unattended push after approval (only one human gate) | Hook-enforced pr-gate. Never merge. PR stays the human checkpoint. |
 | Hook bypass (`if` is best-effort, or the hook crashes) | Script re-parses the command. `onFailure: block`. |
-| Retrospective edits rules without approval | Edits land in the PR diff. One lesson per incident (agent rule). |
+| Retrospective edits rules without approval | Never committed by the run. The user reviews each change and decides. One lesson per incident (agent rule). |
 | Spec drift (fields change) | Pin the min Claude Code version in the README. CI runs `validate --strict`. |

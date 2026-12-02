@@ -107,9 +107,9 @@ All recommendations below were **accepted on 2026-12-02**.
 | # | Question | Decision |
 |---|---|---|
 | Q1 | Plugin name (must not start with `claude-`) | `devflow`, which gives commands like `/devflow:ship-change` |
-| Q2 | Risk tiers: does every task run the full pipeline? | **trivial**: main session edits, runs tests, then pr-gate. **standard**: main session plans, then 1 reviewer (tech-lead). **high-risk**: full 2+2 pipeline. feature-architect picks the tier in step 2. |
+| Q2 | Risk tiers: does every task run the full pipeline? | **trivial**: main session plans and edits, user approves, tests, pr-gate. **standard**: main session plans, then 1 reviewer (tech-lead) for the plan and for the code. **high-risk**: feature-architect plus the full 2+2 reviews. The main session sizes the tier at intake (criteria in the ship-change skill), and any agent may raise it. |
 | Q3 | Test command per project (step 6) | Read `Test command:` from the project `CLAUDE.md`. If it's missing, ask once and offer to add it. |
-| Q4 | Retrospective trigger | (a) The user reports a problem, (b) a CRITICAL finding appears after approval, or (c) the pr-gate request-changes count exceeds 1. Its edits show in the PR diff and are not gated. |
-| Q5 | Branch and squash | Work on `feat/<slug>` from the default branch. Before pr-gate, `git reset --soft $(git merge-base HEAD origin/<default>)` and make 1 commit. Never on `main`. |
+| Q4 | Retrospective trigger | (a) The user reports a problem, (b) a CRITICAL finding appears after approval, or (c) the pr-gate request-changes count exceeds 1. Its edits are never committed by the run: the user sees each change (including files outside the repo) and decides. |
+| Q5 | Branch and squash | The run always creates a new `feat/<slug>`, from `origin/<default>`, or stacked on the current branch if the user picks that. It never commits to an existing branch. Before pr-gate, all work becomes one commit on top of the branch start (`start_sha`). Never on `main`. |
 | Q6 | Move the current `~/.claude/agents/*.md` into the repo and symlink back? | Yes. `setup.sh --user` backs up the originals, then symlinks them, so there is one source and no drift. |
-| Q7 | Where review reports go | `.claude/reports/<date>-<slug>/` in the project (gitignored), matching the ai-task-router convention |
+| Q7 | Where review reports go | `.devflow/runs/<date>-<slug>/` in the project, ignored by its own `.gitignore`. Changed after the M2 dry run: `.claude/` writes are protected. |

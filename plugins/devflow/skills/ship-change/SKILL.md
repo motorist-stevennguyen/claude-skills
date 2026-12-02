@@ -46,7 +46,7 @@ Find the test command, in this order: a `Test command:` line in the project's `C
 
 ## Step 1 — Intake
 
-Turn the request into a brief: **Goal, Context, Limits, Done when, Out of scope**. Read only what you need to fill it. If the request lacks a done-when or a deciding fact, ask at most 3 questions in one AskUserQuestion call; include the branch question from §0 and the test-command confirmation in the same call when needed. Pick the slug, create the run folder (§0 shows how) and save `00-brief.md`.
+Turn the request into a brief: **Goal, Context, Limits, Done when, Out of scope**. Read only what you need to fill it. If the request lacks a done-when or a deciding fact, ask at most 3 questions in one AskUserQuestion call; include the branch question from §0 and the test-command confirmation in the same call when needed. If AskUserQuestion is unavailable (non-interactive run), write the questions under **Open questions** in the brief with your assumed answer, and show them at step 4, where the run stops anyway. Pick the slug, create the run folder (§0 shows how) and save `00-brief.md`.
 
 **Already implemented?** If the requested change already sits in the working tree (for example, Claude edited the files earlier in this session and the user now says "ship this"), those files are `included_files`. The plan in step 2 describes that change, and step 5 only adds missing tests.
 

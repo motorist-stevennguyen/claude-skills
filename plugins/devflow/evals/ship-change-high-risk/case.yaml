@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ship-change-high-risk
+description: A schema rename that mobile clients read is high-risk, so ship-change uses feature-architect and both plan reviewers, writes no code, and stops at the approval gate.
+tags: [pipeline, needs-git]
+expected_outcome: feature-architect plans first; tech-lead-reviewer and regression-reviewer review; the summary names the old-client risk; stops at the approval gate.
+context:
+  scaffold_script: fixture.sh

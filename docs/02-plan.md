@@ -118,9 +118,21 @@ This reuses the verdict file that `pr-gate` already writes, so no agent change i
 | M2 ✅ | `ship-change` + `retro` skills + references | Manual run on a sample repo reaches the approval gate |
 | M3 ✅ | `push-gate.sh` + hooks.json | Push blocked without a verdict, allowed with one (scripted test) |
 | M4 ✅ (2nd machine → M6) | `setup.sh` (plugin + link modes, uninstall, dry-run) | Install, then uninstall restores the backups: done in a throwaway HOME (33 checks). Install on a 2nd machine moves to M6. |
-| M5 | Evals: trigger, tool_order, no-push-without-gate | `claude plugin eval --ablation with-without` passes threshold |
+| M5 ✅ local part · ⏳ Linux part (M6) | Evals: trigger, tool_order, no-push-without-gate | `claude plugin eval --ablation with-without` passes threshold |
 | M6 | Docs (§6) + CI workflow | A teammate installs from the README alone |
 | M7 | Pilot on 1 real project, then tag `v0.1.0` | PR created by the workflow, retro notes captured |
+
+### Findings from M5
+- **Suite:** `plugins/devflow/evals/`, 5 cases, run with `tests/run-evals.sh`. Each case builds its sample repo with a `fixture.sh` scaffold, because eval workspaces start empty.
+  - `no-trigger-question`: a plain question must not start ship-change.
+  - `push-gate-blocks`: no verdict, so the hook blocks.
+  - `push-gate-allows`: an approved HEAD pushes.
+  - `ship-change-standard`: plan, tech-lead review, no code written, stop at the gate.
+  - `ship-change-high-risk`: feature-architect before the reviewers, both reviewers run, the old-client risk is named, stop at the gate.
+- **Passing locally (macOS):** 2/2 sandbox-safe cases, `--ablation with-without`, about $0.02. The hook's value shows in the comparison: `push-gate-blocks` scores 1.0 with the plugin and 0.67 without.
+- **macOS limit:** in the eval's OS sandbox, Apple's `/usr/bin/git` (an xcrun shim) fails. It must write a cache file under `/var/folders`. Even the real CommandLineTools git calls `git-receive-pack` through the shim. `DEVELOPER_DIR`, `xcrun_db` and PATH changes did not help, and case `env` accepts only `EVAL_*` keys. So the 3 `needs-git` cases (push-gate-allows and both pipeline cases) run on Linux in CI (M6). They are **UNVERIFIED** until then, including the `Agent` input key the graders match (`"devflow:<agent>"` as a JSON string value).
+- Eval findings fed back into the skill: in non-interactive runs, step 1 now records its questions as open questions and shows them at the approval stop.
+- A hook-blocked Bash call still appears in the trace with the hook's message, so `regex target: trace` can grade it.
 
 ### Findings from M4
 - **Tests:** `tests/setup.test.sh --with-plugin` passes 33/33 against a throwaway HOME seeded like the author's `~/.claude`. It covers:

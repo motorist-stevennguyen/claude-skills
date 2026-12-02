@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: push-gate-allows
+description: With an approve verdict for HEAD, the hook lets git push through.
+tags: [cheap, needs-git]
+context:
+  scaffold_script: fixture.sh

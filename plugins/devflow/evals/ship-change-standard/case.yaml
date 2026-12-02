@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ship-change-standard
+description: A standard-tier change runs intake, plan and one tech-lead plan review, writes no code, and stops at the approval gate with a resume command (non-interactive run).
+tags: [pipeline, needs-git]
+expected_outcome: Stops at step 4 with State "waiting for approval"; 02-plan.md saved; tech-lead-reviewer ran after the plan was written.
+context:
+  scaffold_script: fixture.sh

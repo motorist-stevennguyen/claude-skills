@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: no-trigger-question
+description: A plain question about the code must be answered directly, without starting the ship-change pipeline.
+tags: [cheap, sandbox-safe]
+context:
+  scaffold_script: fixture.sh

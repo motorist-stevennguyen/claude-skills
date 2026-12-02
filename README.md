@@ -7,8 +7,8 @@ tell what → plan → 2 plan reviews → you approve → implement + unit tests
 → 2 code reviews → squash to 1 commit → pr-gate → push + PR → (retrospective if something went wrong)
 ```
 
-> **Status: v0.1.0 in progress (milestone M4).** The agents, `/devflow:ship-change`, `/devflow:retro`, `ai-task-router`, the push-gate hook and `setup.sh` are packaged, validated and tested.
-> Evals, CI and a real-project pilot come in M5–M7. See [docs/02-plan.md](docs/02-plan.md).
+> **Status: v0.1.0 in progress (milestone M5).** The agents, `/devflow:ship-change`, `/devflow:retro`, `ai-task-router`, the push-gate hook, `setup.sh` and an eval suite are packaged, validated and tested.
+> CI and a real-project pilot come in M6–M7. See [docs/02-plan.md](docs/02-plan.md).
 
 ## Use
 
@@ -81,6 +81,7 @@ Plain CLI install without cloning: `claude plugin marketplace add motorist-steve
 claude plugin validate plugins/devflow --strict && claude plugin validate . --strict
 tests/push-gate.test.sh                  # push-gate hook tests (bash 3.2+)
 tests/setup.test.sh [--with-plugin]      # setup.sh tests in a throwaway HOME
+tests/run-evals.sh [--all]               # claude plugin eval suite (costs usage; --all needs Linux)
 claude --plugin-dir plugins/devflow      # try local changes without installing
 ```
 

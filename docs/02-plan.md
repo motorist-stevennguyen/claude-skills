@@ -94,17 +94,20 @@ This reuses the verdict file that `pr-gate` already writes, so no agent change i
 ## 4. `setup.sh` contract
 
 ```
-./setup.sh                  # default: plugin install via local marketplace (user scope)
-./setup.sh --mode link --scope user      # symlink skills+agents into ~/.claude, merge hook
-./setup.sh --mode link --scope project <path>   # into <path>/.claude/, committed by that team
-./setup.sh --uninstall [--scope …]
-./setup.sh --dry-run
+./setup.sh [--source github|local]              # plugin mode, user scope (default; GitHub source when origin is GitHub)
+./setup.sh --scope project|local --project <dir> # plugin mode for a repo; commit its .claude/settings.json
+./setup.sh --mode link                          # symlinks into ~/.claude + hooks in settings.json (user scope only)
+./setup.sh --check | --uninstall [same flags] | --dry-run | --yes
 ```
-- Idempotent. Every existing file gets backed up to `~/.claude/backups/devflow-<ts>/` before it's replaced.
-- Merges the hook into `settings.json` with `jq` and never overwrites it. Leaves the existing ai-task-router hook alone.
-- Checks dependencies (`git`, `jq`, `gh`, `claude` version) up front, and prints what is missing.
+- **As built (M4):**
+  - Link mode is user scope only. Symlinks to one person's clone can't be committed for a team, so teams use plugin mode with project scope.
+  - Every change is recorded in `~/.claude/devflow/installs/<scope-id>.tsv`, and `--uninstall` replays it in reverse.
+  - Moved files go to `~/.claude/backups/devflow-<ts>/`.
+  - Hooks removed from `settings.json` are saved as JSON and put back in their original position.
+- **Idempotent:** a second run adds nothing.
+- **Asks before each change:** moving conflicting agent or skill copies, removing duplicate hooks, renaming agents in CLAUDE.md. Without a terminal and without `--yes`, it skips these steps.
+- **Edits `settings.json` with python3, never overwriting it:** it parses, changes only the hooks, and writes atomically. jq is not needed.
 - Works on bash 3.2 (macOS default) with no GNU-only flags.
-- Ends by printing next steps and a self-check (`claude plugin list`, or skill and agent listing).
 
 ## 5. Build milestones
 
@@ -114,10 +117,20 @@ This reuses the verdict file that `pr-gate` already writes, so no agent change i
 | M1 ✅ | Marketplace + plugin skeleton, 6 agents and router moved in | `claude plugin validate plugins/devflow --strict` passes |
 | M2 ✅ | `ship-change` + `retro` skills + references | Manual run on a sample repo reaches the approval gate |
 | M3 ✅ | `push-gate.sh` + hooks.json | Push blocked without a verdict, allowed with one (scripted test) |
-| M4 | `setup.sh` (plugin + link modes, uninstall, dry-run) | Fresh-user install on a 2nd account, then uninstall restores the backups |
+| M4 ✅ | `setup.sh` (plugin + link modes, uninstall, dry-run) | Fresh-user install on a 2nd account, then uninstall restores the backups |
 | M5 | Evals: trigger, tool_order, no-push-without-gate | `claude plugin eval --ablation with-without` passes threshold |
 | M6 | Docs (§6) + CI workflow | A teammate installs from the README alone |
 | M7 | Pilot on 1 real project, then tag `v0.1.0` | PR created by the workflow, retro notes captured |
+
+### Findings from M4
+- **Tests:** `tests/setup.test.sh --with-plugin` passes 33/33 against a throwaway HOME seeded like the author's `~/.claude`. It covers:
+  - Link mode: dry run, install, idempotent re-run, `--check`, and an uninstall that restores files and settings.
+  - Plugin mode, user scope, through the real `claude` CLI: conflicting agent copies moved, CLAUDE.md agents renamed, duplicate reminder removed, and a full restore on uninstall.
+  - Plugin mode, project scope.
+- The `claude` CLI creates `~/.claude/backups/` for its own config backups, so tests look for `backups/devflow-*` only.
+- After an uninstall, the CLI leaves `"enabledPlugins": {}` and `"extraKnownMarketplaces": {}` in settings.json. They are harmless, so they're left alone.
+- **Push gate hardened:** it now also catches subshells, brace groups, `if/then`, `$(…)`, backticks, `sh -c`, `bash -lc`, `xargs` and `!`. `tests/push-gate.test.sh` passes 76/76.
+- **Not tested here:** a real "clone on a second machine" install, which needs the GitHub repo to be readable from that machine. That moves to M6.
 
 ### Findings from M3
 - The hook has no `if` filter: `if` is best-effort, and a missed pattern would let a push through. The script's fast path allows any command without "push" in under a millisecond. Pushes fail closed (`onFailure: block`, exit 2).

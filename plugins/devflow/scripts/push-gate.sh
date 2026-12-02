@@ -8,6 +8,8 @@
 #
 # Exit 0 = allow. Exit 2 = block; stderr is shown to Claude as the reason.
 # Only pushes Claude runs are gated: the user can always push from a terminal.
+# This is a guardrail against forgetting the review, not a security boundary:
+# shell aliases, functions, eval and scripts that push are not seen.
 # Must run on macOS bash 3.2 and Linux. No GNU-only flags.
 
 input=$(cat)
@@ -68,7 +70,9 @@ check_sha() {   # $1 = repo dir, $2 = commit sha, $3 = label for messages
   vf=$(git -C "$dir" rev-parse --git-path pr-gate-verdict 2>/dev/null) || deny "$dir is not a git repository."
   case "$vf" in /*) ;; *) vf="$dir/$vf" ;; esac
   [ -f "$vf" ] || deny "no pr-gate verdict found for $label (${sha:0:12})."
+  v_sha=""; v_verdict=""
   read -r v_sha v_verdict < "$vf"
+  [ -n "$v_sha" ] || deny "the pr-gate verdict file $vf is empty or malformed."
   [ "$v_sha" = "$sha" ] || deny "the pr-gate verdict is for ${v_sha:0:12}, but $label is ${sha:0:12}. The commit changed after the review."
   case "$v_verdict" in
     approve|approve-with-comments) return 0 ;;
@@ -109,19 +113,29 @@ check_push() {   # $1 = repo dir, then the arguments after "push"
 }
 
 # --- Walk the command segment by segment ---------------------------------------
+# Separators: ; | & plus ( ) ` { } so that subshells, $(…), backticks and
+# brace groups become their own segments. Quotes are dropped so that
+# sh -c "git push" reads as sh -c git push.
 dir=$cwd
-segments=$(printf '%s\n' "$cmd" | tr ';|&' '\n\n\n')
+segments=$(printf '%s\n' "$cmd" | tr ';|&()`{}' '\n\n\n\n\n\n\n\n' | tr -d "\"'")
 set -f
 while IFS= read -r seg; do
   # shellcheck disable=SC2086  # word splitting is intended; globbing is off
   set -- $seg
   [ $# -gt 0 ] || continue
+  # Skip what can stand before the real command: VAR=x, wrappers, shell
+  # keywords, "sh -c" and xargs, and their -options (no command starts with -).
   while [ $# -gt 0 ]; do
-    case "$1" in *=*) shift ;; env|command|exec|time|nohup) shift ;; *) break ;; esac
+    case "$1" in
+      *=*|-*) shift ;;
+      env|command|exec|time|nohup|xargs|then|do|else|if|elif|while|until|'!') shift ;;
+      sh|bash|zsh|*/sh|*/bash|*/zsh) shift ;;
+      *) break ;;
+    esac
   done
   [ $# -gt 0 ] || continue
   if [ "$1" = cd ]; then
-    [ $# -ge 2 ] && dir=$(resolve_dir "$dir" "$(strip_quotes "$2")")
+    [ $# -ge 2 ] && dir=$(resolve_dir "$dir" "$2")
     continue
   fi
   case "$1" in git|*/git) ;; *) continue ;; esac

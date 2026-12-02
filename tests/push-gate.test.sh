@@ -43,6 +43,18 @@ run_suite() {
   expect 0 "$repo" 'git push origin :old'                    'delete via empty src'
   expect 0 "$repo" 'git push origin v1'                      'tag push'
   expect 2 "$repo" 'git push --all'                          '--all cannot be checked'
+  expect 2 "$other" "(cd $repo && git push)"                 'subshell, unapproved'
+  expect 2 "$repo" '{ git push; }'                           'brace group, unapproved'
+  expect 2 "$repo" 'if true; then git push; fi'              'if/then, unapproved'
+  expect 2 "$repo" 'x=$(git push)'                           'command substitution, unapproved'
+  expect 2 "$repo" 'echo `git push`'                         'backticks, unapproved'
+  expect 2 "$repo" 'sh -c "git push"'                        'sh -c, unapproved'
+  expect 2 "$other" "bash -lc 'cd $repo && git push'"        'bash -lc with cd, unapproved'
+  expect 2 "$repo" 'echo main | xargs git push origin'       'xargs, unapproved'
+  expect 2 "$repo" '! git push'                              'negation, unapproved'
+  expect 0 "$repo" 'echo $(date) && (ls) && { pwd; }'        'grouping without push'
+  expect 0 "$repo" 'git commit -m "push the fix"'            'push only inside a commit message'
+  expect 0 "$repo" 'git log --grep=push'                     'push inside a git log flag'
 
   echo "$head approve" > "$verdict"
   expect 0 "$repo" 'git push'                                'approved HEAD'
@@ -62,6 +74,11 @@ run_suite() {
   expect 2 "$repo" 'git push'                                'request-changes'
   echo "0000000000000000000000000000000000000000 approve" > "$verdict"
   expect 2 "$repo" 'git push'                                'verdict for another sha'
+  : > "$verdict"
+  expect 2 "$repo" 'git push'                                'empty verdict file'
+  echo "$head approve" > "$verdict"
+  expect 0 "$other" "(cd $repo && git push)"                 'subshell, approved'
+  expect 0 "$repo" 'sh -c "git push origin main"'            'sh -c, approved'
 }
 
 parsers=${1:-"jq python sed"}

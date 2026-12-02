@@ -13,6 +13,8 @@
 - MIT license.
 - Push-gate hook (`hooks/hooks.json` + `scripts/push-gate.sh`): blocks any `git push` Claude runs unless pr-gate approved the exact commit. It handles compound commands, `cd`, `git -C`, named refspecs, tags, deletes and dry runs. Tests are in `tests/push-gate.test.sh`.
 - The plugin now ships the ai-task-router UserPromptSubmit reminder hook.
+- `setup.sh`: plugin mode (user, project or local scope; GitHub or local source) and link mode (user scope). Also `--check`, `--dry-run`, `--yes`, and `--uninstall`, which replays a recorded manifest. Each change is confirmed and backed up first. Tests are in `tests/setup.test.sh`.
+- Push gate also catches subshells, brace groups, `if/then`, `$(…)`, backticks, `sh -c`, `xargs` and `!`, and reports an empty verdict file clearly.
 ### Known gaps
-no `setup.sh` (M4), no evals (M5).
-- If `~/.claude/settings.json` already has the ai-task-router reminder hook, installing the plugin shows the reminder twice. setup.sh (M4) will remove the duplicate.
+- No evals (M5), no CI (M6), no real-project pilot (M7).
+- The push gate does not see pushes made by shell aliases, functions, `eval` or scripts.

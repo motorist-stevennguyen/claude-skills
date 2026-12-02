@@ -7,8 +7,8 @@ tell what → plan → 2 plan reviews → you approve → implement + unit tests
 → 2 code reviews → squash to 1 commit → pr-gate → push + PR → (retrospective if something went wrong)
 ```
 
-> **Status: v0.1.0 in progress (milestone M3).** The agents, `/devflow:ship-change`, `/devflow:retro`, `ai-task-router` and the push-gate hook are packaged, validated and tested.
-> `setup.sh` and evals come in M4–M5. See [docs/02-plan.md](docs/02-plan.md).
+> **Status: v0.1.0 in progress (milestone M4).** The agents, `/devflow:ship-change`, `/devflow:retro`, `ai-task-router`, the push-gate hook and `setup.sh` are packaged, validated and tested.
+> Evals, CI and a real-project pilot come in M5–M7. See [docs/02-plan.md](docs/02-plan.md).
 
 ## Use
 
@@ -36,26 +36,38 @@ tell what → plan → 2 plan reviews → you approve → implement + unit tests
 
 ## The push gate
 
-With the plugin installed, every `git push` that Claude runs, in any repo, is blocked unless the `pr-gate` agent approved that exact commit. pr-gate records `<sha> <verdict>` in `.git/pr-gate-verdict`, and the hook compares it with the commit being pushed. New commits after the review need a new pr-gate run. You can always push yourself from a terminal; the gate only applies to Claude. A permission rule you already have (for example `ask` for `Bash(git push *)`) still applies on top of it.
+With the plugin installed, every `git push` that Claude runs, in any repo, is blocked unless the `pr-gate` agent approved that exact commit. pr-gate records `<sha> <verdict>` in the repo's git directory (`git rev-parse --git-path pr-gate-verdict`; `.git/pr-gate-verdict` in a normal clone), and the hook compares it with the commit being pushed. New commits after the review need a new pr-gate run. You can always push yourself from a terminal; the gate only applies to Claude. A permission rule you already have (for example `ask` for `Bash(git push *)`) still applies on top of it.
 
-## Install (plugin)
+The gate reads the command text. It sees pushes in compound commands, subshells, `$(…)`, `sh -c`, `xargs`, after `cd`, and with `git -C`. It does not see pushes made by shell aliases, functions, `eval` or scripts. It's a guardrail against skipping the review, not a security boundary.
 
-Requires Claude Code 2.1.269 or later.
+## Install
 
-```bash
-claude plugin marketplace add motorist-stevennguyen/claude-skills
-claude plugin install devflow@devflow-tools --scope user      # or --scope project for a team
-```
-
-From a local clone: `claude plugin marketplace add ./claude-skills`.
-
-Note: if you already have agents with the same names in `~/.claude/agents/`, those win over the plugin copies. Keep one copy only.
-
-## Install (clone and run) — coming in M4
+Needs git and Claude Code. Editing `settings.json` or `CLAUDE.md` also needs python3.
 
 ```bash
-git clone https://github.com/motorist-stevennguyen/claude-skills && cd claude-skills && ./setup.sh
+git clone https://github.com/motorist-stevennguyen/claude-skills && cd claude-skills
+./setup.sh --dry-run        # see what it would do
+./setup.sh                  # install the plugin for your user
 ```
+
+| Command | What it does |
+|---|---|
+| `./setup.sh` | Plugin mode, user scope. Adds the `devflow-tools` marketplace (from GitHub, or from the clone with `--source local`) and installs `devflow`. Skills are `/devflow:ship-change` and `/devflow:retro`. |
+| `./setup.sh --scope project --project <repo>` | Plugin mode for a team repo. Writes the repo's `.claude/settings.json`: commit it, and each teammate runs `claude plugin install devflow@devflow-tools --scope project` once. |
+| `./setup.sh --mode link` | Symlinks the skills and agents into `~/.claude` and adds the hooks to `~/.claude/settings.json`. Names are bare (`/ship-change`), and edits in the clone take effect at once. User scope only. Don't move the clone. |
+| `./setup.sh --check` | Shows what is installed, link counts, hooks, copies that conflict, and missing tools. |
+| `./setup.sh --uninstall` | Undoes the install for the same `--mode`, `--scope` and `--project`, and restores what it moved. |
+
+Add `--yes` to accept every prompt, for example in scripts.
+
+**What setup asks before changing.** Each step needs a yes, or `--yes`, and is backed up to `~/.claude/backups/devflow-<time>/`:
+- Moving agent or skill copies with devflow's names out of `~/.claude/agents/` and `~/.claude/skills/`. A user copy would silently override the plugin's.
+- Removing a duplicate ai-task-router reminder hook from `~/.claude/settings.json`.
+- In plugin mode, renaming `` `pr-gate` `` to `` `devflow:pr-gate` `` (and the other agents) in `~/.claude/CLAUDE.md`.
+
+**Update:** `git pull && claude plugin marketplace update devflow-tools && claude plugin update devflow@devflow-tools`. In link mode, `git pull` is enough.
+
+Plain CLI install without cloning: `claude plugin marketplace add motorist-stevennguyen/claude-skills && claude plugin install devflow@devflow-tools`.
 
 ## Docs
 
@@ -68,6 +80,7 @@ git clone https://github.com/motorist-stevennguyen/claude-skills && cd claude-sk
 ```bash
 claude plugin validate plugins/devflow --strict && claude plugin validate . --strict
 tests/push-gate.test.sh                  # push-gate hook tests (bash 3.2+)
+tests/setup.test.sh [--with-plugin]      # setup.sh tests in a throwaway HOME
 claude --plugin-dir plugins/devflow      # try local changes without installing
 ```
 

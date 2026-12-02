@@ -7,7 +7,7 @@ tell what → plan → 2 plan reviews → you approve → implement + unit tests
 → 2 code reviews → squash to 1 commit → pr-gate → push + PR → (retrospective if something went wrong)
 ```
 
-> **Status: v0.1.0 release candidate (milestone M7).** The agents, `/devflow:ship-change`, `/devflow:retro`, `ai-task-router`, the push-gate hook, `setup.sh`, an eval suite, CI and the docs are in place. Two pilot runs of ship-change shipped real changes to this repo.
+> **Status: v0.1.0 released (2026-12-03).** The agents, `/devflow:ship-change`, `/devflow:retro`, `ai-task-router`, the push-gate hook, `setup.sh`, an eval suite, CI and the docs are in place. Two pilot runs of ship-change shipped real changes to this repo.
 > Findings and the open list: [docs/02-plan.md](docs/02-plan.md#findings-from-m7-pilot).
 
 ## Use

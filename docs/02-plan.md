@@ -120,7 +120,7 @@ This reuses the verdict file that `pr-gate` already writes, so no agent change i
 | M4 ✅ (2nd machine → M6) | `setup.sh` (plugin + link modes, uninstall, dry-run) | Install, then uninstall restores the backups: done in a throwaway HOME (33 checks). Install on a 2nd machine moves to M6. |
 | M5 ✅ local part · ⏳ Linux part (CI evals job) | Evals: trigger, tool_order, no-push-without-gate | `claude plugin eval --ablation with-without` passes threshold |
 | M6 ✅ (CI run and 2nd machine pending) | Docs (§6) + CI workflow | A teammate installs from the README alone |
-| M7 ✅ pilot · ⏳ tag (after `dev` → `main`) | Pilot on 1 real project, then tag `v0.1.0` | PR created by the workflow, retro notes captured |
+| M7 ✅ (tagged `v0.1.0`; CI shellcheck → 0.1.1) | Pilot on 1 real project, then tag `v0.1.0` | PR created by the workflow, retro notes captured |
 
 ### Findings from M7 (pilot)
 The pilot ran `/devflow:ship-change` on this repo, as the user chose. Both runs were unattended (`claude -p`), with the human gate answered from the orchestrating session. Both changes are merged into `dev` (`6bae35c`).

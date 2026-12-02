@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — 2026-12-02 (unreleased)
+## 0.1.0 — 2026-12-03
 ### Added
 - Marketplace `devflow-tools` and plugin `devflow` skeleton.
 - Agents moved in from `~/.claude/agents/`: feature-architect, tech-lead-reviewer, regression-reviewer, pattern-coder, pr-gate, retrospective (content unchanged).
@@ -28,6 +28,7 @@
 - M7 pilot: two `/devflow:ship-change` runs on this repo produced the `run-evals.sh` fix and the verdict move. Findings and the open list are in docs/02-plan.md ("Findings from M7").
 - ai-task-router: the agent-precedence line now describes namespaced plugin agents.
 ### Known gaps
+- CI is red at its shellcheck step, which had never run before this release, so the Linux test steps after it have not run yet either. Fixes go into 0.1.1.
 - The permission set for an unattended run has not been proven by a full `claude -p` ship-change run yet. Proven parts: an unattended pr-gate records its verdict when the run allows `Edit` for `.devflow/` (a `>` redirect counts as an edit), and ADR 005's fallback is not needed.
 - The verdict is now writable without an approval prompt (ADR 005).
 - Local plugin-mode users may need to reinstall the plugin to pick up this change, because the plugin cache may be keyed by version and the version is not bumped.

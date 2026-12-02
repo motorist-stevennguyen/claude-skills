@@ -21,7 +21,7 @@ PLUGIN=devflow
 MARKET=devflow-tools
 CLAUDE_HOME="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 STATE_DIR="$CLAUDE_HOME/devflow/installs"
-TS=$(date +%Y%m%d-%H%M%S)
+TS="$(date +%Y%m%d-%H%M%S)-$$"   # the PID keeps two runs in the same second apart
 
 mode=plugin scope=user project="" source=auto action=install dry=0 yes=0
 
@@ -52,8 +52,9 @@ case "$source" in auto|github|local) ;; *) die "--source must be github or local
 [ "$mode" = link ] && [ "$scope" != user ] && die "link mode installs for your user only. For a team repo use: ./setup.sh --scope project --project <dir>"
 if [ "$scope" != user ]; then
   [ -n "$project" ] || project=$PWD
-  [ -d "$project" ] || die "project folder not found: $project"
-  project=$(cd "$project" && pwd)
+  if [ -d "$project" ]; then project=$(cd "$project" && pwd)
+  elif [ "$action" = uninstall ]; then project=${project%/}   # the folder may be gone; the record still matches its path
+  else die "project folder not found: $project"; fi
 fi
 
 AGENTS=""; for f in "$PLUGIN_DIR"/agents/*.md; do AGENTS="$AGENTS $(basename "$f" .md)"; done
@@ -128,25 +129,33 @@ cmd, args = sys.argv[1], sys.argv[2:]
 
 def load(p):
     if not os.path.exists(p): return {}
-    with open(p) as f:
+    with open(p, encoding="utf-8") as f:
         t = f.read()
     return json.loads(t) if t.strip() else {}
 
 def save(p, d):
+    p = os.path.realpath(p)          # a symlinked settings.json (dotfiles) stays a symlink
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p) or ".")
-    with os.fdopen(fd, "w") as f:
-        json.dump(d, f, indent=2); f.write("\n")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=2, ensure_ascii=False); f.write("\n")
     if os.path.exists(p): os.chmod(tmp, os.stat(p).st_mode & 0o777)
     os.replace(tmp, p)
+
+def read_text(p):
+    with open(p, encoding="utf-8") as f: return f.read()
+
+def write_text(p, t):
+    with open(os.path.realpath(p), "w", encoding="utf-8") as f: f.write(t)
 
 def groups(d, event):
     return d.setdefault("hooks", {}).setdefault(event, [])
 
-def prune(d):
+def prune(d, emptied):
+    # drop only the groups this run emptied (ids in emptied), then empty events and "hooks"
     hooks = d.get("hooks", {})
     for ev in list(hooks):
-        hooks[ev] = [g for g in hooks[ev] if g.get("hooks")]
+        hooks[ev] = [g for g in hooks[ev] if g.get("hooks") or id(g) not in emptied]
         if not hooks[ev]: del hooks[ev]
     if "hooks" in d and not d["hooks"]: del d["hooks"]
 
@@ -159,7 +168,7 @@ if cmd == "find":            # settings, substring[, exact command to skip] -> p
 
 elif cmd == "remove":        # settings, substring, outfile[, exact command to keep] -> remove matching handlers, save them
     p, sub, out = args[:3]; spare = args[3] if len(args) > 3 else None
-    d = load(p); removed = []
+    d = load(p); removed = []; emptied = set()
     for ev, gs in d.get("hooks", {}).items():
         for gi, g in enumerate(gs):
             keep = []
@@ -168,11 +177,12 @@ elif cmd == "remove":        # settings, substring, outfile[, exact command to k
                     removed.append({"event": ev, "matcher": g.get("matcher"), "group": gi, "index": hi, "handler": h})
                 else:
                     keep.append(h)
+            if g.get("hooks") and not keep: emptied.add(id(g))
             g["hooks"] = keep
-    prune(d)
+    prune(d, emptied)
     if removed:
         save(p, d)
-        with open(out, "w") as f: json.dump(removed, f, indent=2)
+        with open(out, "w", encoding="utf-8") as f: json.dump(removed, f, indent=2, ensure_ascii=False)
     print(len(removed))
 
 elif cmd == "add":           # settings, event, matcher ('' = none), command, onFailure ('' = none)
@@ -190,20 +200,21 @@ elif cmd == "add":           # settings, event, matcher ('' = none), command, on
 
 elif cmd == "drop":          # settings, exact command -> remove that handler
     p, command = args
-    d = load(p); n = 0
+    d = load(p); n = 0; emptied = set()
     for gs in d.get("hooks", {}).values():
         for g in gs:
             before = len(g.get("hooks", []))
             g["hooks"] = [h for h in g.get("hooks", []) if h.get("command") != command]
             n += before - len(g["hooks"])
-    prune(d)
+            if before and not g["hooks"]: emptied.add(id(g))
+    prune(d, emptied)
     if n: save(p, d)
     print(n)
 
 elif cmd == "restore":       # settings, file written by "remove" -> put the handlers back
     p, src = args
     d = load(p); n = 0
-    for r in json.load(open(src)):      # put each handler back where it was when possible
+    for r in json.loads(read_text(src)):      # put each handler back where it was when possible
         gs = groups(d, r["event"])
         if any(h.get("command") == r["handler"].get("command") for g in gs for h in g.get("hooks", [])): continue
         gi = r.get("group", -1)
@@ -218,17 +229,30 @@ elif cmd == "restore":       # settings, file written by "remove" -> put the han
 
 elif cmd in ("rename", "unrename"):   # file, names... -> `name` <-> `devflow:name` in backticks
     p, names = args[0], args[1:]
-    t = open(p).read(); alt = "|".join(re.escape(n) for n in names)
+    t = read_text(p); alt = "|".join(re.escape(n) for n in names)
     if cmd == "rename": new, n = re.subn(r"`(" + alt + r")`", r"`devflow:\1`", t)
     else:               new, n = re.subn(r"`devflow:(" + alt + r")`", r"`\1`", t)
     if n:
-        with open(p, "w") as f: f.write(new)
+        write_text(p, new)
     print(n)
 
 elif cmd == "count":         # file, names... -> how many bare `name` mentions
     p, names = args[0], args[1:]
     alt = "|".join(re.escape(n) for n in names)
-    print(len(re.findall(r"`(" + alt + r")`", open(p).read())))
+    print(len(re.findall(r"`(" + alt + r")`", read_text(p))))
+
+elif cmd == "installed":     # plugin id, scope, project ('' for user); stdin = claude plugin list --json
+    pid, scope, proj = args
+    try: entries = json.load(sys.stdin)
+    except Exception: sys.exit(1)
+    real = lambda x: os.path.realpath(x) if x else ""
+    for e in entries:
+        if e.get("id") == pid and e.get("scope") == scope and (scope == "user" or real(e.get("projectPath")) == real(proj)):
+            sys.exit(0)
+    sys.exit(1)
+
+elif cmd == "declared":      # settings file, marketplace name -> exit 0 if extraKnownMarketplaces has it
+    sys.exit(0 if args[1] in load(args[0]).get("extraKnownMarketplaces", {}) else 1)
 PYEOF
 )
 py() { python3 -I -c "$PY" "$@"; }
@@ -242,6 +266,23 @@ need_python() {
 claude_json_has() {   # $1 = subcommand words, $2 = text to look for in its --json output
   # shellcheck disable=SC2086
   claude plugin $1 --json 2>/dev/null | grep -q "$2"
+}
+
+# Is the marketplace declared for this scope? User scope: the CLI's list.
+# Project/local scope: that scope's settings file, since a user-scope
+# marketplace does not reach teammates.
+marketplace_declared() {
+  case "$scope" in
+    user) claude_json_has "marketplace list" "\"$MARKET\"" ;;
+    project) have_python && py declared "$project/.claude/settings.json" "$MARKET" ;;
+    local) have_python && py declared "$project/.claude/settings.local.json" "$MARKET" ;;
+  esac
+}
+
+# Is the plugin installed in exactly this scope (and project)?
+plugin_installed_here() {
+  have_python || { claude_json_has list "\"$PLUGIN@$MARKET\""; return; }
+  (cd "${project:-.}" && claude plugin list --json 2>/dev/null) | py installed "$PLUGIN@$MARKET" "$scope" "$project"
 }
 
 in_project() {   # run a command from the project folder (plugin scope project/local)
@@ -337,13 +378,13 @@ install_plugin() {
     rename_agents_in_claude_md
   fi
 
-  if claude_json_has "marketplace list" "\"$MARKET\""; then
+  if marketplace_declared; then
     in_project claude plugin marketplace update "$MARKET" || warn "marketplace update failed; continuing with the cached copy."
   else
     in_project claude plugin marketplace add "$src" --scope "$scope" || die "could not add the marketplace from $src"
     record marketplace-added "$scope" "$project"
   fi
-  if claude_json_has list "\"$PLUGIN@$MARKET\""; then
+  if plugin_installed_here; then
     note "$PLUGIN@$MARKET is already installed; updating it"
     in_project claude plugin update "$PLUGIN@$MARKET" --scope "$scope" || warn "plugin update failed"
   else
@@ -417,9 +458,11 @@ uninstall() {
         # shellcheck disable=SC2086
         need_python "$path" && { [ "$dry" = 1 ] && say "  would undo agent renames in $path" || { py unrename "$path" $AGENTS >/dev/null; note "undid agent renames in $path"; }; } ;;
       plugin-installed)
-        ( [ -n "$extra" ] && cd "$extra"; act claude plugin uninstall "$PLUGIN@$MARKET" --scope "$path" ) || warn "plugin uninstall failed" ;;
+        if [ -n "$extra" ] && [ ! -d "$extra" ]; then warn "project $extra is gone; skipped: claude plugin uninstall $PLUGIN@$MARKET --scope $path"
+        else ( cd "${extra:-.}" && act claude plugin uninstall "$PLUGIN@$MARKET" --scope "$path" ) || warn "plugin uninstall failed"; fi ;;
       marketplace-added)
-        ( [ -n "$extra" ] && cd "$extra"; act claude plugin marketplace remove "$MARKET" --scope "$path" ) || warn "marketplace remove failed" ;;
+        if [ -n "$extra" ] && [ ! -d "$extra" ]; then warn "project $extra is gone; skipped: claude plugin marketplace remove $MARKET --scope $path"
+        else ( cd "${extra:-.}" && act claude plugin marketplace remove "$MARKET" --scope "$path" ) || warn "marketplace remove failed"; fi ;;
     esac
   done <<EOF
 $lines

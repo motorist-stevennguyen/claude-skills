@@ -117,7 +117,7 @@ This reuses the verdict file that `pr-gate` already writes, so no agent change i
 | M1 ✅ | Marketplace + plugin skeleton, 6 agents and router moved in | `claude plugin validate plugins/devflow --strict` passes |
 | M2 ✅ | `ship-change` + `retro` skills + references | Manual run on a sample repo reaches the approval gate |
 | M3 ✅ | `push-gate.sh` + hooks.json | Push blocked without a verdict, allowed with one (scripted test) |
-| M4 ✅ | `setup.sh` (plugin + link modes, uninstall, dry-run) | Fresh-user install on a 2nd account, then uninstall restores the backups |
+| M4 ✅ (2nd machine → M6) | `setup.sh` (plugin + link modes, uninstall, dry-run) | Install, then uninstall restores the backups: done in a throwaway HOME (33 checks). Install on a 2nd machine moves to M6. |
 | M5 | Evals: trigger, tool_order, no-push-without-gate | `claude plugin eval --ablation with-without` passes threshold |
 | M6 | Docs (§6) + CI workflow | A teammate installs from the README alone |
 | M7 | Pilot on 1 real project, then tag `v0.1.0` | PR created by the workflow, retro notes captured |

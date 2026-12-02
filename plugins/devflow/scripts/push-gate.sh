@@ -47,7 +47,7 @@ cmd=$(json_get '.tool_input.command' 'd.get("tool_input",{}).get("command","")')
 cwd=$(json_get '.cwd' 'd.get("cwd","")')
 if [ -z "$cmd" ]; then
   # Last resort: pull the string out with sed and turn escaped newlines into separators.
-  cmd=$(printf '%s' "$input" | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' | sed -e 's/\\n/;/g' -e 's/\\"/"/g')
+  cmd=$(printf '%s' "$input" | sed -nE 's/.*"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' | sed -e 's/\\n/;/g' -e 's/\\"/"/g' -e 's/\\\\/\\/g')
   cwd=$(printf '%s' "$input" | sed -nE 's/.*"cwd"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p')
 fi
 [ -n "$cmd" ] || deny "could not read the Bash command from the hook input, so this push cannot be checked."
@@ -128,9 +128,10 @@ while IFS= read -r seg; do
   while [ $# -gt 0 ]; do
     case "$1" in
       *=*|-*) shift ;;
-      env|command|exec|time|nohup|xargs|then|do|else|if|elif|while|until|'!') shift ;;
+      env|command|exec|time|nohup|xargs|sudo|nice|timeout|then|do|else|if|elif|while|until|'!') shift ;;
       sh|bash|zsh|*/sh|*/bash|*/zsh) shift ;;
-      *) break ;;
+      *[!0-9.smhd]*) break ;;      # a real word: the command
+      *) shift ;;                  # a bare number or duration (nice -n 10, timeout 30s)
     esac
   done
   [ $# -gt 0 ] || continue
@@ -138,7 +139,7 @@ while IFS= read -r seg; do
     [ $# -ge 2 ] && dir=$(resolve_dir "$dir" "$2")
     continue
   fi
-  case "$1" in git|*/git) ;; *) continue ;; esac
+  case "$1" in git|*/git|\\git) ;; *) continue ;; esac
   shift
   gdir=$dir
   while [ $# -gt 0 ]; do

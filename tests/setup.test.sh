@@ -76,6 +76,26 @@ bash "$setup" --uninstall --mode link > "$tmp/out3" 2>&1 || bad "link uninstall 
 check 'diff -r -x settings.json "$tmp/seed" "$C" -x backups -x devflow >/dev/null' "files not restored: $(diff -r -x settings.json -x backups -x devflow "$tmp/seed" "$C" | head -3)"
 check 'same_json "$tmp/seed/settings.json" "$C/settings.json"' "settings.json not restored"
 
+echo "settings.json edge cases"
+seed
+python3 -I - "$C/settings.json" <<'PYEOF'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p))
+d["statusLine"] = {"type": "command", "command": "echo 'Tiếng Việt ✓'"}
+d["hooks"]["Stop"] = [{"hooks": []}]          # an unrelated, already-empty group
+json.dump(d, open(p, "w"), indent=2, ensure_ascii=False)
+PYEOF
+mkdir -p "$HOME/dotfiles"; mv "$C/settings.json" "$HOME/dotfiles/settings.json"; ln -s "$HOME/dotfiles/settings.json" "$C/settings.json"
+cp "$HOME/dotfiles/settings.json" "$tmp/edge-orig.json"
+bash "$setup" --mode link --yes > "$tmp/e1" 2>&1 || bad "link install with symlinked settings failed"
+check '[ -L "$C/settings.json" ]' "symlinked settings.json was replaced by a file"
+check '[ "$(hooks_with push-gate.sh)" = 1 ]' "hook not written through the symlink"
+check 'grep -q "Tiếng Việt ✓" "$HOME/dotfiles/settings.json"' "non-ASCII text was escaped"
+check 'python3 -I -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))[\"hooks\"][\"Stop\"]==[{\"hooks\": []}] else 1)" "$C/settings.json"' "unrelated empty hook group was pruned"
+bash "$setup" --uninstall --mode link > "$tmp/e2" 2>&1 || bad "uninstall with symlinked settings failed"
+check '[ -L "$C/settings.json" ]' "uninstall replaced the symlink"
+check 'same_json "$tmp/edge-orig.json" "$C/settings.json"' "edge-case settings not restored"
+
 if [ "${1:-}" = --with-plugin ]; then
   echo "plugin mode (claude CLI, local source)"
   seed
@@ -98,6 +118,20 @@ if [ "${1:-}" = --with-plugin ]; then
   check '[ -e "$C/agents/pr-gate.md" ]' "project install must not touch user agents"
   bash "$setup" --uninstall --scope project --project "$proj" > "$tmp/p4" 2>&1 || bad "project uninstall failed: $(tail -5 "$tmp/p4")"
   check '! grep -q "\"devflow@devflow-tools\": *true" "$proj/.claude/settings.json" 2>/dev/null' "plugin still enabled in project"
+
+  echo "plugin mode, project scope while also installed for the user"
+  seed
+  bash "$setup" --source local --yes > "$tmp/p5" 2>&1 || bad "user install failed: $(tail -3 "$tmp/p5")"
+  proj2="$tmp/proj2"; mkdir -p "$proj2"; git -C "$proj2" init -q; proj2=$(cd "$proj2" && pwd)
+  bash "$setup" --scope project --project "$proj2" --source local --yes > "$tmp/p6" 2>&1 || bad "project install failed: $(tail -3 "$tmp/p6")"
+  check '! grep -q "already installed" "$tmp/p6"' "user-scope install was mistaken for a project install"
+  check 'grep -q "devflow@devflow-tools" "$proj2/.claude/settings.json" && grep -q "extraKnownMarketplaces" "$proj2/.claude/settings.json"' "project settings miss the plugin or the marketplace"
+  rm -rf "$proj2"
+  bash "$setup" --uninstall --scope project --project "$proj2" > "$tmp/p7" 2>&1 || bad "uninstall for a deleted project failed: $(tail -3 "$tmp/p7")"
+  check 'grep -q "is gone; skipped" "$tmp/p7"' "uninstall for a deleted project did not skip the CLI calls"
+  check 'claude plugin list --json 2>/dev/null | grep -q "\"scope\": \"user\""' "user-scope install was removed by the project uninstall"
+  bash "$setup" --uninstall > "$tmp/p8" 2>&1 || bad "user uninstall failed: $(tail -3 "$tmp/p8")"
+  check '! claude plugin list --json 2>/dev/null | grep -q "\"devflow@devflow-tools\""' "plugin still installed after the user uninstall"
 fi
 
 echo "passed: $pass  failed: $fail"

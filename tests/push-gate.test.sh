@@ -55,6 +55,10 @@ run_suite() {
   expect 0 "$repo" 'echo $(date) && (ls) && { pwd; }'        'grouping without push'
   expect 0 "$repo" 'git commit -m "push the fix"'            'push only inside a commit message'
   expect 0 "$repo" 'git log --grep=push'                     'push inside a git log flag'
+  expect 2 "$repo" 'sudo git push'                           'sudo, unapproved'
+  expect 2 "$repo" 'nice -n 10 git push'                     'nice -n 10, unapproved'
+  expect 2 "$repo" 'timeout 30s git push'                    'timeout 30s, unapproved'
+  expect 2 "$repo" '\git push'                               'backslash git, unapproved'
 
   echo "$head approve" > "$verdict"
   expect 0 "$repo" 'git push'                                'approved HEAD'

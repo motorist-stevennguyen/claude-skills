@@ -9,6 +9,7 @@ For contributors. What to run before a commit, how the eval suite is built, and 
 | Anything | `claude plugin validate plugins/devflow --strict && claude plugin validate . --strict` | free |
 | Any `.sh` | `shellcheck -S warning <files>` (CI runs it on every script) | free |
 | `plugins/devflow/scripts/push-gate.sh` | `/bin/bash tests/push-gate.test.sh` (macOS bash 3.2) | free |
+| `tests/run-evals.sh` | `/bin/bash tests/run-evals.test.sh` (a stub `claude` records the arguments; no eval runs) | free |
 | `setup.sh` | `/bin/bash tests/setup.test.sh --with-plugin` (throwaway HOME, never your real `~/.claude`) | free |
 | A skill, agent or hook | `tests/run-evals.sh` (cheap cases, about $0.02–0.10) | usage |
 | The ship-change pipeline or a pipeline agent | `tests/run-evals.sh --all` on Linux, or the CI `evals` job | usage, 10–40 min |
@@ -63,7 +64,7 @@ plugins/devflow/evals/<case>/
 - **Anchor negative regexes.** `src/` alone matched Read calls. Match the tool input shape: `"file_path"\s*:\s*"[^"]*/src/[^"]*\.js"`.
 - **Quote YAML regexes in single quotes**, and avoid `: ` inside plain scalars. Check with `ruby -ryaml -e 'YAML.load_file(ARGV[0])' <file>`.
 - **A hook-blocked call still shows in the trace** with the hook's message, so `target: trace` can grade a block.
-- **macOS can't run the needs-git cases.** Apple's `/usr/bin/git` is an xcrun shim that fails inside the eval sandbox. `tests/run-evals.sh` runs only `sandbox-safe` cases there, and refuses `--all`. Linux (CI) runs everything.
+- **macOS can't run the needs-git cases.** Apple's `/usr/bin/git` is an xcrun shim that fails inside the eval sandbox. `tests/run-evals.sh` runs only `sandbox-safe` cases there by default, refuses `--all`, and exits 1 with a message when a `--case` or `--tag` selects a needs-git case, or uses a `--case` pattern it cannot check (brace, extglob or a leading `!`). Linux (CI) runs everything.
 
 ### Running
 
@@ -71,9 +72,11 @@ plugins/devflow/evals/<case>/
 tests/run-evals.sh                     # cheap cases (macOS: sandbox-safe only)
 tests/run-evals.sh --all --runs 1      # every case once (Linux)
 tests/run-evals.sh --case push-gate-blocks --keep-temp   # one case, keep its workspace to inspect
+tests/run-evals.sh --case 'push-gate-*'                  # --case takes a name glob: quote it
+tests/run-evals.sh --tag pipeline                        # a --case or --tag replaces the default tag filter
 ```
 
-The script passes `--scaffold --trust-plugin --no-publish --ablation with-without` and grants the tools the pipeline needs (`Write`, `Edit`, `Bash(git *)`, `Bash(npm *)` …). Reports stay local.
+A `--case` or `--tag` you pass replaces the default tag filter, so the cases you name are the ones that run. The CLI's help does not say whether several filters must all match or any of them, so a mixed `--case` and `--tag` selection may run 0 cases; the macOS needs-git check counts a case selected by either. The script passes `--scaffold --trust-plugin --no-publish --ablation with-without` and grants the tools the pipeline needs (`Write`, `Edit`, `Bash(git *)`, `Bash(npm *)` …). Reports stay local.
 
 ## CI
 
@@ -81,7 +84,7 @@ The script passes `--scaffold --trust-plugin --no-publish --ablation with-withou
 
 | Job | Runs on | Does |
 |---|---|---|
-| `checks` | every push to `main`/`dev` and every PR | validate (plugin and marketplace), shellcheck, push-gate tests, setup tests with the real `claude` CLI |
+| `checks` | every push to `main`/`dev` and every PR | validate (plugin and marketplace), shellcheck, push-gate tests, run-evals filter tests (stub `claude`), setup tests with the real `claude` CLI |
 | `evals` | push to `main`, or by hand (Actions → ci → Run workflow → evals: true) | every eval case once, capped at $10, and uploads the report as an artifact |
 
 The `evals` job needs a repository secret named `CLAUDE_CODE_OAUTH_TOKEN`. Create the token with `claude setup-token`, then add it under Settings → Secrets and variables → Actions. Without the secret, the job prints a notice and skips. On Ubuntu 24.04 the job installs `bubblewrap` and `socat` and allows unprivileged user namespaces, which the Bash sandbox needs.

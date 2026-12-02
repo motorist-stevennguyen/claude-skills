@@ -20,6 +20,8 @@
 - setup.sh writes through a symlinked `settings.json`, keeps non-ASCII text, and leaves unrelated empty hook groups alone. It checks the plugin install for the exact scope and project, and can uninstall for a project folder that no longer exists.
 - CI (`.github/workflows/ci.yml`): validate, shellcheck, push-gate and setup tests on every push and PR. The full eval suite runs on pushes to `main` and on demand; it needs the `CLAUDE_CODE_OAUTH_TOKEN` secret.
 - Docs: workflow, install and update, project setup (with `templates/project-CLAUDE.md`), authoring skills (the best-practice guide), authoring agents, testing, and ADRs 001–004.
+### Fixed
+- `tests/run-evals.sh`: a `--case` (name glob) or `--tag` you pass now replaces the default tag filter; on macOS it used to add `--tag sandbox-safe` as well, so `--case push-gate-allows` ran 0 cases. On macOS a selection that includes a needs-git case (or a `--case` pattern the script cannot check) now exits 1 with a message instead of running nothing. `--all` is unchanged. Tests are in `tests/run-evals.test.sh` (stub `claude`, no eval usage).
 ### Known gaps
 - No real-project pilot yet (M7). The 3 `needs-git` eval cases are unverified until the CI `evals` job runs them on Linux.
 - The push gate does not see pushes made by shell aliases, functions, `eval` or scripts.

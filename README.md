@@ -90,7 +90,8 @@ Plain CLI install without cloning: `claude plugin marketplace add motorist-steve
 claude plugin validate plugins/devflow --strict && claude plugin validate . --strict
 tests/push-gate.test.sh                  # push-gate hook tests (bash 3.2+)
 tests/setup.test.sh [--with-plugin]      # setup.sh tests in a throwaway HOME
-tests/run-evals.sh [--all]               # claude plugin eval suite (costs usage; --all needs Linux)
+tests/run-evals.test.sh                  # run-evals.sh filter tests (stub claude, free)
+tests/run-evals.sh [--all | --case X | --tag X]   # claude plugin eval suite (costs usage; --all needs Linux)
 claude --plugin-dir plugins/devflow      # try local changes without installing
 ```
 

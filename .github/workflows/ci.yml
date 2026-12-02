@@ -42,6 +42,9 @@ jobs:
       - name: Push-gate tests (jq, python and sed parsers)
         run: bash tests/push-gate.test.sh
 
+      - name: run-evals.sh filter tests (stub claude)
+        run: bash tests/run-evals.test.sh
+
       - name: setup.sh tests (throwaway HOME, real claude plugin commands)
         run: bash tests/setup.test.sh --with-plugin
 

@@ -41,7 +41,7 @@ A UserPromptSubmit hook (from the devflow plugin, or in `~/.claude/settings.json
 
 ## Subagents (model and effort per agent)
 
-Each Claude Code agent sets its own model and effort in the frontmatter of its `<name>.md` (`model:` and `effort:`). The devflow agents ship in the plugin's `agents/` folder, or in `~/.claude/agents/` when installed with `setup.sh --mode link`. Precedence: a project's `.claude/agents/<name>.md` beats `~/.claude/agents/`, which beats the plugin copy. Keep only one copy of each agent so no stale copy wins silently. When to pick each agent is in the agent's own `description`.
+Each Claude Code agent sets its own model and effort in the frontmatter of its `<name>.md` (`model:` and `effort:`). The devflow agents ship in the plugin's `agents/` folder, or in `~/.claude/agents/` when installed with `setup.sh --mode link`. Plugin agents are namespaced (`devflow:pr-gate`), so a copy at `~/.claude/agents/pr-gate.md` or in a project's `.claude/agents/` does not replace the plugin's agent: it loads next to it under the bare name and is used whenever something asks for `pr-gate`. Keep only one copy of each agent so no stale copy is picked. When to pick each agent is in the agent's own `description`.
 
 - When spawning one of these agents, do not pass a `model` or `effort` override. The frontmatter is the routing decision for that agent.
 - Pick the agent by task shape: planning and review (Opus, high) vs implementing and gates (Sonnet, medium or high), as each file sets.

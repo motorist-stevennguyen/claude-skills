@@ -25,4 +25,6 @@ The M7 pilot run of ship-change stopped at step 8. Claude Code refuses writes un
 - A hand-written `grep -x` in §4 matches any line, while the hook reads line 1. A malformed multi-line file could pass §4 and still be denied by the hook. That fails closed.
 
 ## Contingency
-pr-gate writes the verdict with `mkdir -p` and `printf >` Bash commands, and its `tools:` stays `Read, Grep, Glob, Bash`. Whether an unattended run allows `printf … >` under `Bash(printf *)` is not yet known. If it does not, give pr-gate `Write`, limited by its body to `<top>/.devflow/pr-gate-verdict` and `<top>/.devflow/.gitignore`, and add an exception for it to the "no edit tools for reviewers" line in [authoring-agents.md](../authoring-agents.md#frontmatter). This is not applied yet; the dry run in [testing-skills.md](../testing-skills.md#unattended-dry-run-permissions) settles it.
+pr-gate writes the verdict with `mkdir -p` and `printf >` Bash commands, and its `tools:` stays `Read, Grep, Glob, Bash`. The fallback was to give pr-gate `Write`, limited to the two `.devflow/` files.
+
+**Settled 2026-12-03, not needed.** Claude Code checks a `>` redirect as a file edit. Under `--permission-mode dontAsk`, `printf … > .devflow/probe.txt` was refused with only `Bash(printf *)`, and ran with `Edit(.devflow/**)`, `Edit(/.devflow/**)` or `Edit(//<absolute path>/.devflow/**)` added. An unattended `devflow:pr-gate` then recorded its own verdict for the merge of this change into `dev`. The documented unattended set includes `Edit`, so pr-gate keeps its read-only `tools:` line.

@@ -120,7 +120,35 @@ This reuses the verdict file that `pr-gate` already writes, so no agent change i
 | M4 ✅ (2nd machine → M6) | `setup.sh` (plugin + link modes, uninstall, dry-run) | Install, then uninstall restores the backups: done in a throwaway HOME (33 checks). Install on a 2nd machine moves to M6. |
 | M5 ✅ local part · ⏳ Linux part (CI evals job) | Evals: trigger, tool_order, no-push-without-gate | `claude plugin eval --ablation with-without` passes threshold |
 | M6 ✅ (CI run and 2nd machine pending) | Docs (§6) + CI workflow | A teammate installs from the README alone |
-| M7 | Pilot on 1 real project, then tag `v0.1.0` | PR created by the workflow, retro notes captured |
+| M7 ✅ pilot · ⏳ tag (after `dev` → `main`) | Pilot on 1 real project, then tag `v0.1.0` | PR created by the workflow, retro notes captured |
+
+### Findings from M7 (pilot)
+The pilot ran `/devflow:ship-change` on this repo, as the user chose. Both runs were unattended (`claude -p`), with the human gate answered from the orchestrating session. Both changes are merged into `dev` (`6bae35c`).
+
+| Run | Tier | Plan review | Tests first | Code review | Ended |
+|---|---|---|---|---|---|
+| `fix-run-evals-filter` (`ce0baa4`) | standard | APPROVE WITH CHANGES (9), then a re-review of the user's glob condition (4 more) | 62 pass / 74 fail → 136 / 0 | APPROVE, 3 LOW left as follow-ups | pr-gate approved; stopped at step 8 |
+| `verdict-outside-git-dir` (`e1e3f27`) | high-risk | blocked on P1 HIGH (older pr-gate copies would break §4); 1 revision | 51 / 14 → 65 / 0 per parser | 1 fix round (C1–C5), then APPROVE | pr-gate approved; stopped at step 8 |
+
+Time: run 1 took about 4 minutes to reach the gate and about 20 minutes from approval to pr-gate, not counting 3 h 20 min when the Mac slept. Run 2 took about 25 minutes to reach the gate and about 17 minutes after.
+
+**Fixed during M7:**
+- **Writes under `.git/` are refused in unattended runs** ("sensitive file"), so both runs stopped before the push. This was HIGH, because it blocked every unattended run. Fixed by run 2 (ADR 005): the verdict, the commit message and the PR body now live in `.devflow/`. Proven at the merge: an unattended `devflow:pr-gate` recorded its own verdict and the push went through.
+- **A `>` redirect is checked as a file edit.** `printf … >` needs an `Edit` rule covering `.devflow/` (for example `Edit(.devflow/**)`); `Bash(printf *)` alone is refused. Probed with haiku under `dontAsk`, then written into workflow.md and ADR 005.
+- **Compound commands are refused unattended** when any part is not allowed, and reviewers without Bash rules only read code, so their findings were SUSPECTED. Fixed by run 2: git-ship.md uses plain single commands, and workflow.md gives an `--allowedTools` set.
+- **The ai-task-router SKILL.md** still said a user copy "beats" the plugin copy. Corrected to the namespaced behaviour.
+
+**What worked as designed:** tiering (standard vs high-risk), tests failing first, plan review catching a real compatibility bug before any code, honest UNVERIFIED notes, and stopping instead of working around the push gate. Both runs resumed cleanly after a stop.
+
+**Open, for after `v0.1.0`:**
+1. Step 4 has no rule for "approve with a change". The pilot spelled one out: apply the change, re-review, and the approval stands if the review doesn't block.
+2. A plan re-review reads the whole plan. Step 3 needs a delta-only brief like step 7's.
+3. `run-report.md` is first written after the plan, so a run interrupted during planning can't resume.
+4. No lock against two runs in one repo. Preflight should refuse when another run's report shows a step in progress.
+5. `run-evals.sh` follow-ups from run 1: C2, an unmatched `--tag` gets no warning; C1, the leading-`!` check covers the whole `--case` value, not each comma part; C3, two untested error branches.
+6. A sleeping Mac pauses long runs. Docs should suggest `caffeinate -i`.
+7. A `claude -p` run prints only at the end, so progress is visible only in the run report. Say so in workflow.md.
+8. Unverified: the 3 needs-git eval cases (CI `evals` job), shellcheck and the jq parser (first CI run), and an install on a second machine.
 
 ### Findings from M6
 - **Docs written** per §6: workflow, install-and-update, project-setup (+ `templates/project-CLAUDE.md`), authoring-skills, authoring-agents, testing-skills, ADRs 001–004. The README links them in a table.

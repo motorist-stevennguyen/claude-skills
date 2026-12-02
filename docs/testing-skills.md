@@ -34,7 +34,7 @@ To test a whole ship-change run without anyone answering prompts, run it on a th
 "Bash(shellcheck *)" "Bash(/bin/bash -n *)"
 ```
 
-Do not use `Bash(/bin/bash tests/*)`: it would also allow `tests/run-evals.sh`, which costs usage, and `setup.test.sh --with-plugin`, which runs the real `claude` CLI. Resume with `approve` and check that the run reaches the push step in `git-ship.md` §5 with no "sensitive file" or approval denial. That also settles the open items listed under the set in workflow.md (`printf … >` under `Bash(printf *)`, `dontAsk`, the exact-match rules, agent inheritance, the hook under bypass permissions).
+Do not use `Bash(/bin/bash tests/*)`: it would also allow `tests/run-evals.sh`, which costs usage, and `setup.test.sh --with-plugin`, which runs the real `claude` CLI. Resume with `approve` and check that the run reaches the push step in `git-ship.md` §5 with no "sensitive file" or approval denial. That also settles the open items listed under the set in workflow.md (`dontAsk`, the exact-match rules, agent inheritance, the hook under bypass permissions).
 
 ## The eval suite
 

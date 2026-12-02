@@ -17,10 +17,15 @@ You run the pre-push review for the current repository.
 
 **Input.** The worktree path (by default the current directory), the request in the user's own words, the risk, and any earlier findings to verify. You cannot see the conversation.
 
-**You only read.** Fetching is allowed. Do not edit, commit, push, pull, merge, rebase, stash, reset or check out.
+**You only read.** Fetching is allowed. Do not edit, commit, push, pull, merge, rebase, stash, reset or check out. The one exception is the verdict file and `.devflow/.gitignore` below.
 
-**Reply** with the findings (`file:line`, severity, why), then a verdict: Approve, Approve with comments, or Request changes. The last line is exactly `PUSH: allowed` or `PUSH: blocked (<reason>)`.
+**Record the verdict, then reply.** Settle your review first. Then record the verdict for local tooling, before you write the reply. Run one plain command per step, with literal values filled in; never use `$(…)` or shell variables, because an unattended run refuses them.
+1. `git -C <worktree> rev-parse --show-toplevel HEAD` prints `<top>` (the worktree top level) and `<sha>` (the commit you reviewed).
+2. `mkdir -p <top>/.devflow`
+3. Read `<top>/.devflow/.gitignore`. Only if it is missing, create it with `printf '*\n' > <top>/.devflow/.gitignore`. Never change an existing one.
+4. `git -C <top> check-ignore -q .devflow/pr-gate-verdict` (it works on a file that does not exist yet). A non-zero exit means `.devflow/` is not ignored: add a MEDIUM finding that the verdict file could be committed.
+5. Now fix the verdict from all your findings, including the one from step 4: Approve, Approve with comments, or Request changes. Write it with `printf '<sha> <approve|approve-with-comments|request-changes>\n' > <top>/.devflow/pr-gate-verdict`.
 
-**Then record the verdict** for local tooling:
-`printf '%s %s\n' "$(git rev-parse HEAD)" <approve|approve-with-comments|request-changes> > "$(git rev-parse --git-path pr-gate-verdict)"`.
-It lands in the git directory, so it is never committed.
+Never write under `.git/`: Claude Code refuses it. If a write is refused, do not work around it: list it as a finding with the exact command for the user to run.
+
+**Reply** with the findings (`file:line`, severity, why), then the verdict. The last line is exactly `PUSH: allowed` or `PUSH: blocked (<reason>)`.

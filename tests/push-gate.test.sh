@@ -2,6 +2,9 @@
 # Tests for plugins/devflow/scripts/push-gate.sh.
 # Usage: tests/push-gate.test.sh [jq|python|sed]   (default: run every parser that is available)
 # Builds throwaway repos in a temp dir; touches nothing else. Runs on macOS bash 3.2 and Linux.
+# The first 42 cases write the verdict at the old location ($repo/.git/pr-gate-verdict), so they
+# cover the fallback on every parser. Groups M, N, P, F and W cover the new location
+# (<worktree top>/.devflow/pr-gate-verdict), precedence, the fallback and worktrees.
 
 here=$(cd "$(dirname "$0")" && pwd)
 gate="$here/../plugins/devflow/scripts/push-gate.sh"
@@ -19,6 +22,15 @@ echo b >> "$repo/a"; git -C "$repo" commit -qam two
 git -C "$repo" tag v1
 head=$(git -C "$repo" rev-parse HEAD)
 verdict="$repo/.git/pr-gate-verdict"
+new="$repo/.devflow/pr-gate-verdict"
+mkdir -p "$repo/sub"
+one=$(git -C "$repo" rev-parse other)
+git -C "$repo" worktree add -q "$tmp/wt" other
+wtold="$(git -C "$tmp/wt" rev-parse --absolute-git-dir)/pr-gate-verdict"
+wtnew="$tmp/wt/.devflow/pr-gate-verdict"
+git clone -q --bare "$repo" "$tmp/bare.git"
+bare="$tmp/bare.git/pr-gate-verdict"
+zero="0000000000000000000000000000000000000000"
 
 esc() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
 pass=0; fail=0
@@ -31,8 +43,18 @@ expect() {
   if [ "$got" = "$want" ]; then pass=$((pass+1)); else fail=$((fail+1)); printf '  FAIL [%s] %s: want %s got %s (%s)\n' "$parser" "$desc" "$want" "$got" "$(head -1 "$tmp/err")"; fi
 }
 
+# expect_msg <0|2> <cwd> <command> <fixed text expected in stderr> <description>
+expect_msg() {
+  local want=$1 cwd=$2 cmd=$3 text=$4 desc=$5 before=$fail
+  expect "$want" "$cwd" "$cmd" "$desc"
+  if [ "$fail" = "$before" ] && ! grep -qF -- "$text" "$tmp/err"; then
+    pass=$((pass-1)); fail=$((fail+1))
+    printf '  FAIL [%s] %s: stderr lacks "%s" (%s)\n' "$parser" "$desc" "$text" "$(head -1 "$tmp/err")"
+  fi
+}
+
 run_suite() {
-  rm -f "$verdict"
+  rm -f "$verdict" "$bare" "$wtold"; rm -rf "$repo/.devflow" "$tmp/wt/.devflow"
   expect 0 "$repo" 'ls -la'                                  'non-git command'
   expect 0 "$repo" 'git status'                              'git without push'
   expect 0 "$repo" 'echo "git push"'                         'push only inside echo'
@@ -83,6 +105,64 @@ run_suite() {
   echo "$head approve" > "$verdict"
   expect 0 "$other" "(cd $repo && git push)"                 'subshell, approved'
   expect 0 "$repo" 'sh -c "git push origin main"'            'sh -c, approved'
+
+  # M: nothing recorded anywhere
+  rm -f "$verdict"; rm -rf "$repo/.devflow"
+  expect_msg 2 "$repo" 'git push' 'no pr-gate verdict found' 'M1 no verdict in either location'
+
+  # N: verdict at the new location only
+  rm -f "$verdict"; rm -rf "$repo/.devflow"; mkdir -p "$repo/.devflow"
+  echo "$head approve" > "$new"
+  expect 0 "$repo" 'git push'                                'N1 new location, approve'
+  echo "$head approve-with-comments" > "$new"
+  expect 0 "$repo" 'git push'                                'N2 new location, approve-with-comments'
+  echo "$head request-changes" > "$new"
+  expect_msg 2 "$repo" 'git push' "is 'request-changes'"     'N3 new location, request-changes'
+  echo "$zero approve" > "$new"
+  expect_msg 2 "$repo" 'git push' 'verdict is for 000000000000' 'N4 new location, other sha'
+  echo "$head approve" > "$new"
+  expect 0 "$repo/sub" 'git push'                            'N5 new location, cwd in a subfolder'
+  expect 0 "$other" "cd $repo/sub && git push"               'N6 new location, cd into a subfolder'
+  expect 0 "$other" "git -C $repo/sub push"                  'N7 new location, git -C a subfolder'
+  expect_msg 2 "$repo/.git" 'git push' 'no pr-gate verdict found' 'N8 new location unused from inside .git'
+
+  # P: both locations present; the new one decides
+  rm -rf "$repo/.devflow"; mkdir -p "$repo/.devflow"
+  echo "$head approve" > "$new";         echo "$head request-changes" > "$verdict"
+  expect 0 "$repo" 'git push'                                'P1 new approve beats old request-changes'
+  echo "$head request-changes" > "$new"; echo "$head approve" > "$verdict"
+  expect_msg 2 "$repo" 'git push' "is 'request-changes'"     'P2 new request-changes beats old approve'
+  echo "$zero approve" > "$new";         echo "$head approve" > "$verdict"
+  expect_msg 2 "$repo" 'git push' 'verdict is for 000000000000' 'P3 new other sha beats old approve'
+  : > "$new";                            echo "$head approve" > "$verdict"
+  expect_msg 2 "$repo" 'git push' 'is empty or malformed'    'P4 new empty, no fallback'
+  rm -f "$new"; mkdir "$new";            echo "$head approve" > "$verdict"
+  expect_msg 2 "$repo" 'git push' 'is empty or malformed'    'P5 new is a directory, no fallback'
+  rmdir "$new"; ln -s "$tmp/missing" "$new"; echo "$head approve" > "$verdict"
+  expect_msg 2 "$repo" 'git push' 'is empty or malformed'    'P6 new is a dangling link, no fallback'
+
+  # F: fallback to the old location when the new one does not exist
+  rm -rf "$repo/.devflow"
+  echo "$head approve" > "$verdict"
+  expect 0 "$repo" 'git push'                                'F1 no .devflow, old approve'
+  mkdir -p "$repo/.devflow"; printf '*\n' > "$repo/.devflow/.gitignore"
+  expect 0 "$repo" 'git push'                                'F2 .devflow with only .gitignore, old approve'
+  rm -rf "$repo/.devflow"
+  expect 0 "$repo/.git" 'git push'                           'F3 old location from inside .git'
+  rm -f "$bare"
+  expect_msg 2 "$tmp/bare.git" 'git push' 'no pr-gate verdict found' 'F4 bare repo, no verdict'
+  echo "$head approve" > "$bare"
+  expect 0 "$tmp/bare.git" 'git push'                        'F5 bare repo, verdict in the git directory'
+
+  # W: a linked worktree has its own verdict
+  rm -f "$verdict" "$wtold"; rm -rf "$repo/.devflow" "$tmp/wt/.devflow"
+  mkdir -p "$repo/.devflow"; echo "$one approve" > "$new"
+  expect_msg 2 "$tmp/wt" 'git push' 'no pr-gate verdict found' 'W1 main worktree verdict does not cover the linked worktree'
+  mkdir -p "$tmp/wt/.devflow"; echo "$one approve" > "$wtnew"
+  expect 0 "$tmp/wt" 'git push'                              'W2 linked worktree, new location'
+  rm -rf "$tmp/wt/.devflow"; echo "$one approve" > "$wtold"
+  expect 0 "$tmp/wt" 'git push'                              'W3 linked worktree, old location'
+  rm -f "$wtold"; rm -rf "$repo/.devflow"
 }
 
 parsers=${1:-"jq python sed"}

@@ -48,7 +48,7 @@ The ship-change skill decides from these outputs. If you change one, update the 
 | tech-lead-reviewer | `### Verdict: APPROVE / APPROVE WITH CHANGES / REJECT / REQUEST CHANGES`, and findings tagged `[CRITICAL]`, `[HIGH]` and so on |
 | regression-reviewer | `[BREAKING]` / `[SILENT BREAK]` with `confidence`, and `Regression Risk: …` |
 | pattern-coder | The `## Implementation Report` sections. NEW files are listed separately. |
-| pr-gate | The last line, `PUSH: allowed` or `PUSH: blocked (…)`, and the verdict file `<sha> <verdict>` in the git directory, which the push-gate hook reads |
+| pr-gate | The last line, `PUSH: allowed` or `PUSH: blocked (…)`, and the verdict file `<sha> <verdict>` at `<worktree top>/.devflow/pr-gate-verdict`, which the push-gate hook and ship-change read (the older `.git` location still works when the new file does not exist) |
 | retrospective | The `### Lesson Encoded` → `Where:` lines, which list every file it changed, including outside the repo |
 
 ## Evidence rules (shared by all reviewers)

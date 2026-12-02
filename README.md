@@ -38,7 +38,7 @@ In a team repo, add the project's test command, never-run list and consumer repo
 
 ## The push gate
 
-With the plugin installed, every `git push` that Claude runs, in any repo, is blocked unless the `pr-gate` agent approved that exact commit. pr-gate records `<sha> <verdict>` in the repo's git directory (`git rev-parse --git-path pr-gate-verdict`; `.git/pr-gate-verdict` in a normal clone), and the hook compares it with the commit being pushed. New commits after the review need a new pr-gate run. You can always push yourself from a terminal; the gate only applies to Claude. A permission rule you already have (for example `ask` for `Bash(git push *)`) still applies on top of it.
+With the plugin installed, every `git push` that Claude runs, in any repo, is blocked unless the `pr-gate` agent approved that exact commit. pr-gate records `<sha> <verdict>` in `.devflow/pr-gate-verdict` at the worktree's top level (creating `.devflow/.gitignore` of `*` when it is missing, so the file is never committed), and the hook compares it with the commit being pushed. The hook and ship-change read that file first. When it does not exist, they read the older location, the repo's git directory (`git rev-parse --git-path pr-gate-verdict`; `.git/pr-gate-verdict` in a normal clone), so copies of pr-gate that were installed earlier still count. When the new file exists it alone decides, even if it is empty or stale. Claude Code refuses writes under `.git/` in unattended runs, which is why the verdict moved ([decision 005](docs/decisions/005-verdict-outside-git-dir.md)). New commits after the review need a new pr-gate run. You can always push yourself from a terminal; the gate only applies to Claude. A permission rule you already have (for example `ask` for `Bash(git push *)`) still applies on top of it.
 
 The gate reads the command text. It sees pushes in compound commands, subshells, `$(…)`, `sh -c`, `xargs`, after `cd`, and with `git -C`. It does not see pushes made by shell aliases, functions, `eval` or scripts. It's a guardrail against skipping the review, not a security boundary.
 
@@ -81,7 +81,7 @@ Plain CLI install without cloning: `claude plugin marketplace add motorist-steve
 | Writing skills | [authoring-skills.md](docs/authoring-skills.md): **the best-practice guide** |
 | Writing agents | [authoring-agents.md](docs/authoring-agents.md) |
 | Testing and CI | [testing-skills.md](docs/testing-skills.md) |
-| Why it's built this way | [decisions/](docs/decisions/): 001 plugin + setup.sh, 002 one human gate, 003 risk tiers, 004 push hook |
+| Why it's built this way | [decisions/](docs/decisions/): 001 plugin + setup.sh, 002 one human gate, 003 risk tiers, 004 push hook, 005 verdict location |
 | Background | [00 — Brief](docs/00-brief.md) · [01 — Research](docs/01-research-skill-anatomy.md) · [02 — Plan](docs/02-plan.md) |
 
 ## Develop

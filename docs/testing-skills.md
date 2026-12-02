@@ -24,6 +24,17 @@ claude -p --plugin-dir /path/to/claude-skills/plugins/devflow -- "/devflow:ship-
 
 Put `--` before the prompt. Without it, `-p` can read the prompt as the value of the flag before it. A `-p` run of ship-change stops at the approval gate with `State: waiting for approval`, which is the cheap way to test intake, tiering, planning and plan review.
 
+### Unattended dry run: permissions
+
+To test a whole ship-change run without anyone answering prompts, run it on a throwaway repo (copy `plugins/devflow/evals/ship-change-standard/fixture.sh`) and resume it with an `--allowedTools` set, so nothing needs approval. The generic set and what each part is for are in [workflow.md](workflow.md#permissions-for-an-unattended-resume). For this repo, use the same set plus `--plugin-dir /path/to/claude-skills/plugins/devflow`, with these Bash rules for the test and lint commands:
+
+```bash
+"Bash(/bin/bash tests/push-gate.test.sh)" "Bash(/bin/bash tests/setup.test.sh)" "Bash(claude plugin validate *)" \
+"Bash(shellcheck *)" "Bash(/bin/bash -n *)"
+```
+
+Do not use `Bash(/bin/bash tests/*)`: it would also allow `tests/run-evals.sh`, which costs usage, and `setup.test.sh --with-plugin`, which runs the real `claude` CLI. Resume with `approve` and check that the run reaches the push step in `git-ship.md` §5 with no "sensitive file" or approval denial. That also settles the open items listed under the set in workflow.md (`printf … >` under `Bash(printf *)`, `dontAsk`, the exact-match rules, agent inheritance, the hook under bypass permissions).
+
 ## The eval suite
 
 `claude plugin eval` runs each case twice, once with the plugin and once without (`--ablation with-without`), and grades both. The difference shows what the plugin adds.

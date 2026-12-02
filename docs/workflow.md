@@ -57,19 +57,24 @@ When a limit is hit, the run stops with `State: stopped at step N — <reason>` 
 ## Where everything lands
 
 ```
-.devflow/runs/<YYYY-MM-DD>-<slug>/
-├── run-report.md        # State, tier, counters, branch, SHAs, files, timeline
-├── 00-brief.md
-├── 02-plan.md
-├── 03-plan-review.md    # -r2 suffix for repeat rounds
-├── 05-implement.md
-├── 06-test.md
-├── 07-code-review.md
-├── 08-pr-gate.md
-└── 09-retrospective.md  # only if step 9 ran
+.devflow/
+├── .gitignore               # contains "*", so nothing here is committed
+├── pr-gate-verdict          # "<sha> <verdict>", written by pr-gate, read by the push hook
+└── runs/<YYYY-MM-DD>-<slug>/
+    ├── run-report.md        # State, tier, counters, branch, SHAs, files, timeline
+    ├── 00-brief.md
+    ├── 02-plan.md
+    ├── 03-plan-review.md    # -r2 suffix for repeat rounds
+    ├── 05-implement.md
+    ├── 06-test.md
+    ├── 07-code-review.md
+    ├── 08-pr-gate.md
+    ├── commit-msg.txt       # the commit message, given to git commit -F
+    ├── pr-body.md           # the PR body, given to gh pr create --body-file
+    └── 09-retrospective.md  # only if step 9 ran
 ```
 
-`.devflow/` contains a `.gitignore` of `*`, so it is never committed. It lives outside `.claude/` and `.git/` because Claude Code protects writes there.
+`.devflow/` contains a `.gitignore` of `*`, so it is never committed. It lives outside `.claude/` and `.git/` because Claude Code protects writes there. That includes the files the run hands to git (the commit message and the PR body) and the pr-gate verdict. Older versions wrote these under `.git/`, which an unattended run could not do. The push hook still reads the old verdict location when the new file does not exist ([decision 005](decisions/005-verdict-outside-git-dir.md)).
 
 ## Git: what the run will and won't do
 
@@ -80,7 +85,35 @@ When a limit is hit, the run stops with `State: stopped at step N — <reason>` 
 
 ## Non-interactive runs (`claude -p`, CI)
 
-There's no one to ask, so the run writes its questions into the brief as **Open questions**, with the answers it assumed. It stops at step 4 with `State: waiting for approval` and prints the `resume … approve` command. Read the plan, then resume with approval in an interactive session.
+There's no one to ask, so the run writes its questions into the brief as **Open questions**, with the answers it assumed. It stops at step 4 with `State: waiting for approval` and prints the `resume … approve` command. Read the plan, then resume with approval, interactively or unattended with the permissions below.
+
+### Permissions for an unattended resume
+
+A `-p` run cannot answer a permission prompt, so anything not pre-approved is refused and the run stops. Give the resume the tools it needs with `--allowedTools`. This is a starting set, not yet proven by a full unattended run:
+
+```bash
+claude -p --permission-mode dontAsk --permission-prompts none \
+  --allowedTools Read Grep Glob Write Edit Agent Skill TodoWrite \
+    "Bash(git *)" "Bash(GIT_TERMINAL_PROMPT=0 git *)" \
+    "Bash(<test command> *)" "Bash(<lint command> *)" "Bash(<type-check command> *)" \
+    "Bash(bash -n *)" "Bash(grep *)" "Bash(sed -n *)" "Bash(head *)" "Bash(tail *)" \
+    "Bash(wc *)" "Bash(diff *)" "Bash(ls)" "Bash(ls *)" "Bash(mkdir -p *)" "Bash(printf *)" \
+    "Bash(claude --help)" "Bash(claude * --help)" \
+    "Bash(gh --version)" "Bash(gh pr list *)" "Bash(gh pr create *)" \
+  -- "/devflow:ship-change resume <slug> approve"
+```
+
+Write the test, lint and type-check commands exactly as your `CLAUDE.md` names them, and drop a line your project does not have. What each part is for:
+
+- **Agents run under these permissions.** The agents ship-change starts are expected to work with the same allow list, and an agent's `tools:` line can only narrow it. Not yet checked, see below. `Write` and `Edit` cover the run folder and your code. pr-gate records its verdict with `mkdir -p` and `printf`.
+- **Compound commands are checked part by part.** For `&&`, `||`, `;` and pipes, each part must be allowed on its own. If any part is not on the list, the whole command is refused, and nobody can approve it in an unattended run. A command with `$?` or a shell variable that Claude Code cannot check before it runs is refused the same way. The skill therefore runs one plain command per call, with literal values.
+- **Use absolute paths and `git -C <repo>`,** not `cd … &&`.
+- **Writes under `.git/` and `.claude/` stay refused.** That is why run state, the commit message, the PR body and the verdict live in `.devflow/`.
+- **The push gate is a plugin hook.** `--bare` and `--safe-mode` skip plugin hooks, so never use them for ship-change. Never use `--dangerously-skip-permissions` either.
+- **A user `ask` rule for `git push` can stop the run** before the push, because nobody can answer it.
+- **`Bash(git *)` and `Bash(sed -n *)` are broad.** The skill's own rules forbid destructive git commands, and the push hook still checks every push.
+
+Checked on this version of Claude Code: the `--allowedTools` and `--disallowedTools` syntax, the `--permission-mode` choices, `--permission-prompts none`, that `--bare` and `--safe-mode` skip plugin hooks, that compound commands and `$?` are refused, and that writes under `.git/` are refused (in the pilot run). Not yet checked, so settle them with a dry run ([testing-skills.md](testing-skills.md#unattended-dry-run-permissions)): what `dontAsk` does with an unlisted tool, whether `printf … >` is allowed under `Bash(printf *)` (pr-gate depends on it), whether `Bash(GIT_TERMINAL_PROMPT=0 git *)`, `Bash(claude * --help)` and a bare `Bash(ls)` match as written, whether agents inherit the list, and whether the hook still runs under bypass permissions.
 
 ## Your project's rules win
 
